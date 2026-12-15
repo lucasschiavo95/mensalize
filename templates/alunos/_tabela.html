@@ -6,3 +6,4 @@
   </a></li>
   {% empty %}<li class="p-3 text-sm text-gray-500">Nenhum aluno encontrado.</li>{% endfor %}
 </ul>
+{% include "_paginacao.html" with pagina=alunos itens="alunos" %}

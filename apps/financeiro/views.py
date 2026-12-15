@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.organizacoes.decorators import requer_organizacao
+from apps.organizacoes.paginacao import paginar
 
 from .gateways.base import GatewayErro
 from .models import Cobranca
@@ -20,6 +21,7 @@ def cobrancas_lista(request):
         Cobranca.objects.da(request.organizacao)
         .select_related("matricula__aluno", "matricula__plano")
         .prefetch_related("notificacoes")
+        .order_by("-vencimento", "matricula__aluno__nome", "pk")
     )
     status = request.GET.get("status", "")
     hoje = timezone.localdate()
@@ -27,6 +29,7 @@ def cobrancas_lista(request):
         cobrancas = cobrancas.filter(status=Cobranca.Status.PENDENTE, vencimento__lt=hoje)
     elif status in Cobranca.Status.values:
         cobrancas = cobrancas.filter(status=status)
+    cobrancas = paginar(request, cobrancas)
     for c in cobrancas:
         c.link_whatsapp = _link_whatsapp(request, c)
     return render(request, "financeiro/cobrancas.html", {"cobrancas": cobrancas, "status": status})

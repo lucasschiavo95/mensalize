@@ -304,6 +304,7 @@ O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pe
 - **CSS compilado no repositório:** quem clona não precisa de Node nem de compilar; o `scripts/tailwind.py check` (bom para o CI) pega o CSS esquecido sem recompilar.
 - **Produção recusa configuração insegura:** verificações próprias em `config/checks.py` somadas às do Django, rodadas antes de subir o container.
 - **Limite de login no backend de autenticação** (`apps/organizacoes/seguranca.py`), por usuário, não por IP: atrás de um proxy todo mundo chega com o mesmo IP, e bloquear por IP derrubaria o login de todos.
+- **Listas paginadas** (alunos, cobranças e histórico do aluno; `ITENS_POR_PAGINA`, padrão 30) com ordem total: o desempate pela chave garante que nenhum item aparece em duas páginas nem some entre elas. Os links da paginação mantêm a busca e o filtro de status.
 - **Gateway atrás de uma interface:** adicionar outro (ex.: Asaas) não muda o resto do sistema.
 
 ## Próximos passos
@@ -315,6 +316,7 @@ O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pe
 - [x] CI no GitHub Actions
 - [x] Configurações de segurança para produção
 - [x] Lint e formatação com Ruff
+- [x] Paginação das listas
 - [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Recuperar e alterar senha
 - [x] Histórico de cobranças na página do aluno

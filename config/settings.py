@@ -201,3 +201,6 @@ CHAVE_CRIPTOGRAFIA = env("CHAVE_CRIPTOGRAFIA", default="")
 MERCADOPAGO_CLIENT_ID = env("MERCADOPAGO_CLIENT_ID", default="")
 MERCADOPAGO_CLIENT_SECRET = env("MERCADOPAGO_CLIENT_SECRET", default="")
 MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
+
+# Listas (alunos, cobranças, histórico do aluno): itens por página
+ITENS_POR_PAGINA = env.int("ITENS_POR_PAGINA", default=30)

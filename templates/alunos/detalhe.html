@@ -53,7 +53,7 @@
   </section>
 </div>
 
-<h2 class="font-semibold mb-2">Histórico de cobranças</h2>
+<h2 id="historico" class="font-semibold mb-2 scroll-mt-4">Histórico de cobranças</h2>
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
 <table class="w-full text-sm">
   <thead class="text-left text-gray-500"><tr>
@@ -69,4 +69,5 @@
   </tbody>
 </table>
 </div>
+{% include "_paginacao.html" with pagina=cobrancas itens="cobranças" ancora="#historico" %}
 {% endblock %}

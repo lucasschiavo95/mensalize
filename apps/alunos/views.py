@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 from apps.financeiro.models import Cobranca
 from apps.financeiro.views import _link_whatsapp
 from apps.organizacoes.decorators import requer_organizacao
+from apps.organizacoes.paginacao import paginar
 
 from .forms import AlunoForm, MatriculaEditarForm, MatriculaForm, PlanoForm
 from .models import Aluno, Matricula, Plano
@@ -15,12 +16,12 @@ from .models import Aluno, Matricula, Plano
 
 @requer_organizacao
 def alunos_lista(request):
-    alunos = Aluno.objects.da(request.organizacao)
+    alunos = Aluno.objects.da(request.organizacao).order_by("nome", "pk")
     busca = request.GET.get("q", "").strip()
     if busca:
         alunos = alunos.filter(nome__icontains=busca)
     template = "alunos/_tabela.html" if request.htmx else "alunos/lista.html"
-    return render(request, template, {"alunos": alunos, "busca": busca})
+    return render(request, template, {"alunos": paginar(request, alunos), "busca": busca})
 
 
 @requer_organizacao
@@ -50,12 +51,13 @@ def aluno_detalhe(request, pk):
         output_field=IntegerField(),
     )
     matriculas = aluno.matriculas.select_related("plano").order_by(ordem_status, "-inicio")
-    cobrancas = list(
+    cobrancas = paginar(
+        request,
         Cobranca.objects.da(request.organizacao)
         .filter(matricula__aluno=aluno)
         .select_related("matricula__aluno", "matricula__plano")
         .prefetch_related("notificacoes")
-        .order_by("-vencimento")
+        .order_by("-vencimento", "-pk"),
     )
     for c in cobrancas:
         c.link_whatsapp = _link_whatsapp(request, c)
