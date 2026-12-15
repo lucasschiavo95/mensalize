@@ -106,6 +106,16 @@ Para testes sem dinheiro de verdade, crie **usuários de teste** no painel
 (um vendedor e um comprador): conecte o vendedor no Mensalize e pague o Pix
 com o comprador.
 
+Para conferir a integração contra a API de verdade (gera um Pix, consulta o
+pagamento e processa um webhook dele, desfazendo tudo no banco no final):
+
+    python manage.py testar_mercadopago --organizacao SLUG-DO-NEGOCIO
+    # ou, sem passar pelo botão de conexão, com o token do vendedor de teste:
+    MERCADOPAGO_TOKEN_TESTE=APP_USR-... python manage.py testar_mercadopago
+
+No ambiente de testes do Mercado Pago o Pix fica **pendente** (não dá para
+pagar um Pix de teste); a baixa automática só acontece com pagamento aprovado.
+
 O aluno (ou o responsável) precisa ter **e-mail** cadastrado: o Mercado Pago
 exige o e-mail do pagador para gerar o Pix.
 
@@ -129,7 +139,8 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 
 ## Comandos úteis
 
-    python manage.py gerar_cobrancas   # gera cobranças sem depender do Celery
+    python manage.py gerar_cobrancas      # gera cobranças e Pix sem depender do Celery
+    python manage.py testar_mercadopago   # testa a integração contra a API real (veja "Mercado Pago")
 
 ## Estrutura
 

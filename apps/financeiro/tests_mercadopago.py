@@ -322,3 +322,28 @@ class WebhookTest(BaseMP):
     @override_settings(MERCADOPAGO_WEBHOOK_SECRET="", DEBUG=False)
     def test_sem_segredo_em_producao_recusa(self):
         self.assertEqual(self.notificar().status_code, 503)
+
+
+class ComandoTestarMercadoPagoTest(TestCase):
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    @patch("apps.financeiro.gateways.mercadopago.requests.post")
+    def test_comando_roda_e_desfaz(self, post, get):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        def criar(url, json, **kw):
+            dados = pagamento_mp(pid="777", ref=json["external_reference"], valor=json["transaction_amount"])
+            get.return_value = resposta(200, dados)
+            return resposta(201, dados)
+
+        post.side_effect = criar
+        saida = StringIO()
+        with patch.dict("os.environ", {"MERCADOPAGO_TOKEN_TESTE": "APP_USR-teste"}):
+            call_command("testar_mercadopago", stdout=saida)
+        texto = saida.getvalue()
+        self.assertIn("pagamento 777 criado", texto)
+        self.assertIn("Integração respondeu como esperado", texto)
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer APP_USR-teste")
+        self.assertFalse(Cobranca.objects.exists())
+        self.assertFalse(ContaMercadoPago.objects.exists())
