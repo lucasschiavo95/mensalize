@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.alunos.models import Matricula
@@ -30,39 +31,86 @@ def proximo_vencimento(dia: int, hoje: date) -> date:
     return date(ano, mes, dia)
 
 
-def gerar_cobrancas(hoje: date | None = None) -> int:
-    """Cria as cobranças cujo vencimento cai dentro da janela de antecedência.
+def _mes_seguinte(d: date, dia: int) -> date:
+    ano, mes = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return date(ano, mes, dia)
 
-    Idempotente: pode rodar quantas vezes quiser; a constraint única
+
+# Teto de segurança: no máximo isto de meses recuperados por matrícula numa execução
+MAX_MESES_POR_EXECUCAO = 12
+
+
+def gerar_cobrancas(hoje: date | None = None) -> int:
+    """Cria as cobranças que vencem até hoje + antecedência, inclusive meses perdidos.
+
+    Para cada matrícula ativa de aluno ativo, parte da competência seguinte à
+    última cobrança (ou de `cobrar_a_partir_de`, se ainda não houver nenhuma) e
+    cria uma cobrança por mês até o limite. Assim, se a tarefa ficar parada, os
+    meses que passaram são recuperados na próxima execução.
+
+    Nunca cobra antes de `cobrar_a_partir_de` (data do cadastro ou da reativação),
+    nem depois do fim da matrícula. Idempotente: a constraint única
     (matricula, competencia) impede duplicatas.
     """
     hoje = hoje or timezone.localdate()
     limite = hoje + timedelta(days=settings.DIAS_ANTECEDENCIA_COBRANCA)
     criadas = 0
 
-    matriculas = Matricula.objects.filter(status=Matricula.Status.ATIVA).select_related("plano")
+    matriculas = (
+        Matricula.objects.filter(status=Matricula.Status.ATIVA, aluno__ativo=True)
+        .select_related("plano")
+        .annotate(ultima_competencia=Max("cobrancas__competencia"))
+    )
     for m in matriculas.iterator():
-        vencimento = proximo_vencimento(m.dia_vencimento, hoje)
-        if vencimento > limite or vencimento < m.inicio:
-            continue
-        if m.fim and vencimento > m.fim:
-            continue
-        try:
-            with transaction.atomic():
-                Cobranca.objects.create(
-                    organizacao_id=m.organizacao_id,
-                    matricula=m,
-                    competencia=vencimento.replace(day=1),
-                    valor_centavos=m.valor_mensal_centavos,
-                    vencimento=vencimento,
-                )
-            criadas += 1
-        except IntegrityError:
-            pass  # já existe cobrança desta competência
+        inicio = max(m.inicio, m.cobrar_a_partir_de or m.inicio)
+        if m.ultima_competencia:
+            # mês seguinte ao da última cobrança, a partir do dia 1
+            inicio = max(inicio, _mes_seguinte(m.ultima_competencia, 1))
+        vencimento = proximo_vencimento(m.dia_vencimento, inicio)
+        meses = 0
+        while vencimento <= limite and (not m.fim or vencimento <= m.fim) and meses < MAX_MESES_POR_EXECUCAO:
+            try:
+                with transaction.atomic():
+                    Cobranca.objects.create(
+                        organizacao_id=m.organizacao_id,
+                        matricula=m,
+                        competencia=vencimento.replace(day=1),
+                        valor_centavos=m.valor_mensal_centavos,
+                        vencimento=vencimento,
+                    )
+                criadas += 1
+                if vencimento < hoje:
+                    logger.warning("Cobrança recuperada (mês perdido): matrícula %s, vencimento %s", m.pk, vencimento)
+            except IntegrityError:
+                pass  # já existe cobrança desta competência
+            vencimento = _mes_seguinte(vencimento, m.dia_vencimento)
+            meses += 1
     return criadas
 
 
+FORMAS_BAIXA_MANUAL = {
+    Cobranca.FormaPagamento.DINHEIRO,
+    Cobranca.FormaPagamento.PIX,
+    Cobranca.FormaPagamento.OUTRO,
+}
+
+
+class BaixaInvalida(Exception):
+    pass
+
+
 def dar_baixa_manual(cobranca: Cobranca, forma: str) -> None:
+    """Marca como paga uma cobrança PENDENTE. Recusa cobrança paga/cancelada e forma inválida."""
+    if forma not in FORMAS_BAIXA_MANUAL:
+        raise BaixaInvalida(f"Forma de pagamento inválida: {forma!r}.")
+    with transaction.atomic():
+        atual = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
+        if atual.status != Cobranca.Status.PENDENTE:
+            raise BaixaInvalida(f"A cobrança está {atual.get_status_display().lower()}; só dá para dar baixa em pendente.")
+        _marcar_paga(cobranca, forma)
+
+
+def _marcar_paga(cobranca: Cobranca, forma: str) -> None:
     cobranca.status = Cobranca.Status.PAGA
     cobranca.forma_pagamento = forma
     cobranca.pago_em = timezone.now()

@@ -1,5 +1,6 @@
 from urllib.parse import quote
 
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
@@ -9,7 +10,7 @@ from apps.organizacoes.decorators import requer_organizacao
 
 from .gateways.base import GatewayErro
 from .models import Cobranca
-from .services import criar_pix, dar_baixa_manual
+from .services import BaixaInvalida, criar_pix, dar_baixa_manual
 from .templatetags.dinheiro import reais
 
 
@@ -31,7 +32,14 @@ def cobrancas_lista(request):
 @requer_organizacao
 def cobranca_baixa(request, pk):
     cobranca = get_object_or_404(Cobranca.objects.da(request.organizacao), pk=pk)
-    dar_baixa_manual(cobranca, request.POST.get("forma", Cobranca.FormaPagamento.DINHEIRO))
+    forma = request.POST.get("forma", Cobranca.FormaPagamento.DINHEIRO)
+    if forma not in Cobranca.FormaPagamento.values:
+        return HttpResponseBadRequest("Forma de pagamento inválida.")
+    try:
+        dar_baixa_manual(cobranca, forma)
+    except BaixaInvalida:
+        # Já paga ou cancelada (ex.: outra aba, ou o Pix caiu antes): mostra a situação atual
+        cobranca.refresh_from_db()
     cobranca.link_whatsapp = _link_whatsapp(request, cobranca)
     return render(request, "financeiro/_linha_cobranca.html", {"c": cobranca})
 

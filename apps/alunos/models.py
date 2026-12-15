@@ -1,5 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from apps.organizacoes.models import DaOrganizacao
 
@@ -62,6 +63,10 @@ class Matricula(DaOrganizacao):
     inicio = models.DateField()
     fim = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ATIVA)
+    # Primeiro dia que pode ser cobrado. No cadastro: o mais tardio entre o início
+    # e a data do cadastro (não cobra meses anteriores ao cadastro). Ao reativar
+    # uma matrícula pausada: a data da reativação (não cobra os meses da pausa).
+    cobrar_a_partir_de = models.DateField(null=True, blank=True, editable=False)
 
     class Meta:
         constraints = [
@@ -74,6 +79,26 @@ class Matricula(DaOrganizacao):
 
     def __str__(self):
         return f"{self.aluno} — {self.plano}"
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        obj = super().from_db(db, field_names, values)
+        obj._status_original = obj.status
+        return obj
+
+    def save(self, *args, **kwargs):
+        hoje = timezone.localdate()
+        if self.cobrar_a_partir_de is None:
+            self.cobrar_a_partir_de = max(self.inicio, hoje)
+        elif (
+            getattr(self, "_status_original", self.status) != self.Status.ATIVA
+            and self.status == self.Status.ATIVA
+        ):
+            self.cobrar_a_partir_de = max(self.inicio, hoje)
+            if "update_fields" in kwargs and kwargs["update_fields"] is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "cobrar_a_partir_de"}
+        super().save(*args, **kwargs)
+        self._status_original = self.status
 
     @property
     def valor_mensal_centavos(self):

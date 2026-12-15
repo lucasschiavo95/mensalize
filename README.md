@@ -155,6 +155,8 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - **Dinheiro em centavos** (inteiro).
 - **Vencimento entre os dias 1 e 28**, garantido por constraint no banco.
 - **Geração idempotente:** `UNIQUE(matricula, competencia)` impede cobrança duplicada.
+- **Meses perdidos são recuperados:** se a tarefa ficar parada, a próxima execução gera os meses que passaram, a partir da última cobrança. Nunca cobra antes de `cobrar_a_partir_de` (data do cadastro ou da reativação da matrícula), então não cobra meses anteriores ao cadastro nem meses em pausa. Teto de 12 meses por execução.
+- **Aluno inativo não é cobrado**, e a baixa manual só vale para cobrança pendente.
 - **Webhooks idempotentes:** `EventoWebhook.gateway_event_id` é único.
 - **Webhook não é fonte de verdade:** o pagamento é sempre consultado na API do gateway, com referência e valor conferidos.
 - **Tokens de clientes criptografados** no banco (Fernet).

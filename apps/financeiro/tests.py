@@ -12,7 +12,7 @@ from .services import gerar_cobrancas, proximo_vencimento
 from .templatetags.dinheiro import reais
 
 
-def criar_org(nome):
+def criar_org(nome, cobrar_a_partir_de=date(2026, 12, 1)):
     org = Organizacao.objects.create(nome=nome, slug=nome.lower())
     user = User.objects.create_user(username=f"dono-{nome}", password="senha-forte-123")
     Membro.objects.create(organizacao=org, usuario=user)
@@ -21,6 +21,8 @@ def criar_org(nome):
     matricula = Matricula.objects.create(
         organizacao=org, aluno=aluno, plano=plano, dia_vencimento=10,
         desconto_centavos=1000, inicio=date(2026, 1, 1),
+        # simula uma matrícula cadastrada nesta data (os testes usam datas fixas)
+        cobrar_a_partir_de=cobrar_a_partir_de,
     )
     return org, user, matricula
 
@@ -143,3 +145,127 @@ class DashboardRecebidoTest(TestCase):
         resumo = self.client.get(reverse("dashboard")).context["resumo"]
         self.assertEqual(resumo["recebido"], 10000)
         self.assertEqual(resumo["pendente"], 0)
+
+
+@override_settings(DIAS_ANTECEDENCIA_COBRANCA=7)
+class AlunoInativoTest(TestCase):
+    """Bug 1: aluno inativo não pode continuar sendo cobrado."""
+
+    def test_aluno_inativo_nao_gera_cobranca(self):
+        _, _, m = criar_org("A")
+        m.aluno.ativo = False
+        m.aluno.save()
+        self.assertEqual(gerar_cobrancas(date(2026, 12, 5)), 0)
+
+    def test_aluno_reativado_volta_a_gerar(self):
+        _, _, m = criar_org("A")
+        m.aluno.ativo = False
+        m.aluno.save()
+        gerar_cobrancas(date(2026, 12, 5))
+        m.aluno.ativo = True
+        m.aluno.save()
+        self.assertEqual(gerar_cobrancas(date(2026, 12, 6)), 1)
+
+
+@override_settings(DIAS_ANTECEDENCIA_COBRANCA=7)
+class MesesPerdidosTest(TestCase):
+    """Bug 2: se a tarefa ficar parada, os meses que passaram não podem sumir."""
+
+    def competencias(self):
+        return sorted(c.strftime("%m/%Y") for c in Cobranca.objects.values_list("competencia", flat=True))
+
+    def test_recupera_meses_quando_a_tarefa_volta(self):
+        criar_org("A")
+        gerar_cobrancas(date(2026, 12, 5))  # gera dezembro
+        # tarefa parada até 20/03: janeiro, fevereiro e março tinham vencido
+        self.assertEqual(gerar_cobrancas(date(2027, 3, 20)), 3)
+        self.assertEqual(self.competencias(), ["01/2027", "02/2027", "03/2027", "12/2026"])
+
+    def test_primeira_execucao_atrasada_recupera_desde_o_cadastro(self):
+        criar_org("A", cobrar_a_partir_de=date(2026, 12, 1))
+        # nada rodou desde o cadastro; em 15/01 dezembro e janeiro já venceram
+        self.assertEqual(gerar_cobrancas(date(2027, 1, 15)), 2)
+
+    def test_nao_cobra_meses_antes_do_cadastro(self):
+        # aluno começou em janeiro, mas só foi cadastrado em dezembro
+        criar_org("A", cobrar_a_partir_de=date(2026, 12, 1))
+        gerar_cobrancas(date(2026, 12, 5))
+        self.assertEqual(self.competencias(), ["12/2026"])
+
+    def test_cadastro_novo_cobra_a_partir_de_hoje(self):
+        from django.utils import timezone
+
+        _, _, m = criar_org("A", cobrar_a_partir_de=None)
+        self.assertEqual(m.cobrar_a_partir_de, timezone.localdate())
+
+    def test_reativar_matricula_nao_cobra_meses_da_pausa(self):
+        from unittest.mock import patch
+
+        _, _, m = criar_org("A")
+        gerar_cobrancas(date(2026, 12, 5))  # dezembro
+        m.status = Matricula.Status.PAUSADA
+        m.save()
+        # reativada em 05/04/2027 (janeiro a março ficaram em pausa)
+        with patch("apps.alunos.models.timezone.localdate", return_value=date(2027, 4, 5)):
+            m = Matricula.objects.get(pk=m.pk)
+            m.status = Matricula.Status.ATIVA
+            m.save()
+        self.assertEqual(m.cobrar_a_partir_de, date(2027, 4, 5))
+        gerar_cobrancas(date(2027, 4, 5))
+        self.assertEqual(self.competencias(), ["04/2027", "12/2026"])
+
+    def test_respeita_fim_da_matricula(self):
+        _, _, m = criar_org("A")
+        m.fim = date(2027, 1, 31)
+        m.save()
+        gerar_cobrancas(date(2027, 5, 1))
+        self.assertEqual(self.competencias(), ["01/2027", "12/2026"])
+
+    def test_teto_de_meses_por_execucao(self):
+        from .services import MAX_MESES_POR_EXECUCAO
+
+        criar_org("A")
+        self.assertEqual(gerar_cobrancas(date(2029, 12, 1)), MAX_MESES_POR_EXECUCAO)
+
+
+class BaixaManualTest(TestCase):
+    """Bug 3: baixa só em cobrança pendente e com forma de pagamento válida."""
+
+    def setUp(self):
+        self.org, self.user, _ = criar_org("A")
+        gerar_cobrancas(date(2026, 12, 5))
+        self.c = Cobranca.objects.get()
+        self.client.force_login(self.user)
+
+    def baixa(self, forma="dinheiro"):
+        return self.client.post(reverse("cobranca_baixa", args=[self.c.pk]), {"forma": forma}, HTTP_HX_REQUEST="true")
+
+    def test_nao_da_baixa_em_cobranca_cancelada(self):
+        self.c.status = Cobranca.Status.CANCELADA
+        self.c.save()
+        resp = self.baixa()
+        self.assertEqual(resp.status_code, 200)
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.CANCELADA)
+        self.assertIsNone(self.c.pago_em)
+
+    def test_baixa_repetida_nao_muda_a_primeira(self):
+        self.baixa("pix")
+        self.c.refresh_from_db()
+        pago_em = self.c.pago_em
+        self.baixa("dinheiro")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.forma_pagamento, "pix")
+        self.assertEqual(self.c.pago_em, pago_em)
+
+    def test_forma_invalida_e_recusada(self):
+        resp = self.baixa("qualquer-coisa")
+        self.assertEqual(resp.status_code, 400)
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.PENDENTE)
+
+    def test_servico_recusa_forma_invalida(self):
+        from .services import BaixaInvalida, dar_baixa_manual
+
+        with self.assertRaises(BaixaInvalida):
+            dar_baixa_manual(self.c, "qualquer-c")
