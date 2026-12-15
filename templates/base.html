@@ -4,16 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Mensalize{% endblock %}</title>
-  {# MVP: Tailwind e HTMX via CDN. Em produção, gere o CSS com o Tailwind CLI. #}
-  <script src="https://cdn.tailwindcss.com"></script>
-  {# integrity: o navegador recusa o arquivo se o CDN entregar algo diferente da versão 2.0.4 oficial #}
-  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
-  <style>
-    form input:not([type=checkbox]), form select { width:100%; border:1px solid #d1d5db; border-radius:.5rem; padding:.5rem .75rem; margin-top:.25rem; }
-    form div { margin-bottom: .75rem; }
-    form label { font-size:.875rem; color:#374151; }
-    .errorlist { color:#b91c1c; font-size:.8rem; }
-  </style>
+  {# CSS gerado por scripts/tailwind.py a partir de assets/tailwind.css; htmx 2.0.4 servido daqui mesmo #}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'js/htmx.min.js' %}" defer></script>
 </head>
 <body class="bg-gray-50 text-gray-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   {% if user.is_authenticated and request.organizacao %}

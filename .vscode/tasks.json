@@ -1,0 +1,20 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tailwind: watch",
+      "detail": "Recompila static/css/app.css a cada mudança nos templates",
+      "type": "shell",
+      "command": "${command:python.interpreterPath} scripts/tailwind.py watch",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Tailwind: build",
+      "detail": "Gera static/css/app.css uma vez",
+      "type": "shell",
+      "command": "${command:python.interpreterPath} scripts/tailwind.py build",
+      "problemMatcher": []
+    }
+  ]
+}

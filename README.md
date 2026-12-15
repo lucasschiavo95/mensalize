@@ -159,8 +159,8 @@ O que já vem ligado:
 - **Limite de login:** 5 senhas erradas para o mesmo usuário bloqueiam novas
   tentativas por 15 minutos (`LOGIN_MAX_TENTATIVAS`, `LOGIN_BLOQUEIO_MINUTOS`).
   Vale também para o login do admin.
-- **htmx com `integrity`:** o navegador recusa o arquivo se o CDN entregar outra coisa.
-  O Tailwind ainda vem do CDN sem essa proteção, até ser compilado (próximos passos).
+- **Nenhum script de terceiros:** o CSS compilado e o htmx são servidos pelo próprio
+  sistema (WhiteNoise), então nenhum CDN pode trocar o código das páginas.
 - **Container sem root**, e `.env` fora da imagem (`.dockerignore`).
 - Cabeçalhos do Django: `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`
   (o link de pagamento não vaza para outros sites).
@@ -173,8 +173,27 @@ A pasta `.vscode` já vem configurada:
 - usa a `.venv` como interpretador e o Git Bash como terminal padrão no Windows
 - trata os `.html` da pasta `templates` como templates Django
 - **F5** roda o servidor com o debugger; também há as opções "Testes" e "Gerar cobranças"
+- **Terminal > Run Task > Tailwind: watch** recompila o CSS enquanto você edita os templates
 
 Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** depois).
+
+## CSS (Tailwind)
+
+O CSS é compilado com o Tailwind 4 (sem Node) e o resultado, `static/css/app.css`,
+fica no repositório: quem só roda o projeto não precisa compilar nada.
+
+Ao mudar classes nos templates, recompile:
+
+    python scripts/tailwind.py watch   # recompila a cada mudança (deixe aberto)
+    python scripts/tailwind.py build   # compila uma vez
+    python scripts/tailwind.py check   # avisa se o app.css ficou desatualizado
+
+Na primeira vez, o script baixa o executável oficial do Tailwind para a pasta
+`.tailwind/` (fora do Git) e confere o SHA-256 antes de usar. Classes e estilos
+próprios ficam em `assets/tailwind.css`; não edite o `app.css` à mão.
+
+Em produção, a imagem Docker roda o `collectstatic`: os arquivos ganham um hash
+no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 
 ## Testes
 
@@ -191,6 +210,8 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - `apps/alunos` – Aluno, Plano, Matricula
 - `apps/financeiro` – Cobranca, ContaMercadoPago, EventoWebhook, Notificacao, geração de cobranças e de Pix (`services.py`) e tasks do Celery
 - `apps/financeiro/gateways` – interface comum (`base.py`) e integração com o Mercado Pago (`mercadopago.py`)
+- `assets/tailwind.css` – fonte do CSS; `static/css/app.css` é gerado a partir dela por `scripts/tailwind.py`
+- `config/checks.py` – verificações de produção (`manage.py check --deploy`)
 
 ## Decisões
 
@@ -206,6 +227,7 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - **Webhooks idempotentes:** `EventoWebhook.gateway_event_id` é único.
 - **Webhook não é fonte de verdade:** o pagamento é sempre consultado na API do gateway, com referência e valor conferidos.
 - **Tokens de clientes criptografados** no banco (Fernet).
+- **CSS compilado no repositório:** quem clona não precisa de Node nem de compilar; o `scripts/tailwind.py check` (bom para o CI) pega o CSS esquecido sem recompilar.
 - **Produção recusa configuração insegura:** verificações próprias em `config/checks.py` somadas às do Django, rodadas antes de subir o container.
 - **Limite de login no backend de autenticação** (`apps/organizacoes/seguranca.py`), por usuário, não por IP: atrás de um proxy todo mundo chega com o mesmo IP, e bloquear por IP derrubaria o login de todos.
 - **Gateway atrás de uma interface:** adicionar outro (ex.: Asaas) não muda o resto do sistema.
@@ -217,7 +239,7 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - [ ] Pix Automático (quando o Mercado Pago liberar na API)
 - [ ] Lembretes por e-mail (D-3, D0, D+3) com Celery
 - [x] Configurações de segurança para produção
-- [ ] Tailwind compilado (em vez do CDN) para produção
+- [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Histórico de cobranças na página do aluno
 - [x] Editar, pausar, reativar e encerrar matrícula; editar e desativar plano
 - [x] Desfazer baixa manual e cancelar cobrança

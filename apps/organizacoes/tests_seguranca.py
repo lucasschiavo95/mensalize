@@ -92,11 +92,44 @@ class VerificacoesDeProducaoTest(TestCase):
     def test_sem_mercado_pago_nao_exige_webhook(self):
         self.assertEqual(self.ids(MERCADOPAGO_CLIENT_ID="", MERCADOPAGO_WEBHOOK_SECRET="", URL_PUBLICA=""), [])
 
+    def test_estaticos_comprimidos_sem_collectstatic(self):
+        with self.settings(STATIC_ROOT="/caminho/que/nao/existe"):
+            self.assertEqual(self.ids(STATIC_COMPRIMIDO=True), ["mensalize.E006"])
+
     def test_admin_no_endereco_padrao_so_informa(self):
         self.assertEqual(self.ids(ADMIN_URL="admin/"), ["mensalize.I001"])
 
 
-class IntegridadeDoHtmxTest(TestCase):
-    def test_script_do_cdn_tem_integrity(self):
+class SemScriptsDeForaTest(TestCase):
+    """CSS e JS são servidos pelo próprio sistema: nenhum CDN pode trocar o código."""
+
+    def test_pagina_so_usa_arquivos_proprios(self):
         resp = self.client.get(reverse("login"))
-        self.assertContains(resp, 'htmx.org@2.0.4/dist/htmx.min.js" integrity="sha384-')
+        self.assertContains(resp, "/static/css/app.css")
+        self.assertContains(resp, "/static/js/htmx.min.js")
+        self.assertNotRegex(resp.content.decode(), r"(src|href)=\"https?://")
+
+    def test_css_compilado_existe_e_tem_as_classes(self):
+        from django.contrib.staticfiles import finders
+
+        css = open(finders.find("css/app.css"), encoding="utf-8").read()
+        for classe in (".bg-gray-50", ".sm\\:table-cell", ".text-red-700", ".errorlist"):
+            self.assertIn(classe, css)
+
+    @override_settings(WHITENOISE_USE_FINDERS=True)
+    def test_estaticos_servidos_sem_runserver(self):
+        # Em produção quem serve o CSS é o WhiteNoise (o Gunicorn não serve estáticos)
+        resp = self.client.get("/static/css/app.css")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"].split(";")[0], "text/css")
+
+    def test_htmx_e_a_versao_oficial(self):
+        import base64
+        import hashlib
+
+        from django.contrib.staticfiles import finders
+
+        dados = open(finders.find("js/htmx.min.js"), "rb").read()
+        sri = base64.b64encode(hashlib.sha384(dados).digest()).decode()
+        # hash publicado pelo projeto htmx para a 2.0.4
+        self.assertEqual(sri, "HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+")

@@ -4,6 +4,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
+# Junta os estáticos em /app/staticfiles com hash no nome e compressão.
+# A SECRET_KEY aqui só existe para o comando rodar; não é usada em produção.
+ENV STATIC_COMPRIMIDO=True
+RUN SECRET_KEY=so-para-o-collectstatic python manage.py collectstatic --noinput -v0
 # Roda sem root: se algo for explorado, não tem poder de root no container
 RUN useradd --create-home --uid 1000 app
 USER app

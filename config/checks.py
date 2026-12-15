@@ -4,6 +4,8 @@ Complementam as do Django (HTTPS, cookies, SECRET_KEY) com o que é
 específico do Mensalize. O Dockerfile roda esta verificação antes de subir.
 """
 
+from pathlib import Path
+
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.core.checks import Error, Info, Tags, register
@@ -47,6 +49,13 @@ def verificar_producao(app_configs, **kwargs):
             erros.append(Error("URL_PUBLICA não está definida, mas o Mercado Pago está configurado.",
                                hint="Ela é usada no retorno da conexão e no endereço do webhook.",
                                id="mensalize.E005"))
+
+    if settings.STATIC_COMPRIMIDO and not (Path(settings.STATIC_ROOT) / "staticfiles.json").exists():
+        erros.append(Error(
+            "STATIC_COMPRIMIDO está ligado, mas o collectstatic não foi rodado.",
+            hint="Sem o manifesto, toda página dá erro 500. Rode: python manage.py collectstatic --noinput",
+            id="mensalize.E006",
+        ))
 
     if settings.ADMIN_URL == "admin/":
         erros.append(Info("O admin está no endereço padrão /admin/.",

@@ -1,0 +1,37 @@
+/* Fonte do CSS. Não edite static/css/app.css: ele é gerado a partir daqui
+   com `python scripts/tailwind.py build` (ou `watch`). */
+
+/* source(none): só procura classes nos templates e no código, e nunca na .venv */
+@import "tailwindcss" source(none);
+@source "../templates";
+@source "../apps";
+
+@layer base {
+  /* A v4 tirou o cursor de mãozinha dos botões; o app foi feito com ele */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Formulários do Django ({{ form.as_div }}). Fora de @layer de propósito:
+   vale por cima das classes utilitárias, como antes (era um <style> no base.html). */
+form input:not([type=checkbox]),
+form select {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+}
+form div {
+  margin-bottom: 0.75rem;
+}
+form label {
+  font-size: 0.875rem;
+  color: #374151;
+}
+.errorlist {
+  color: #b91c1c;
+  font-size: 0.8rem;
+}

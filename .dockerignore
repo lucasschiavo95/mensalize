@@ -10,3 +10,4 @@ staticfiles
 !.env.example
 celerybeat-schedule*
 celerybeat.pid
+.tailwind

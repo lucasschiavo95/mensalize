@@ -8,3 +8,6 @@ staticfiles/
 # Agendador do Celery (beat)
 celerybeat-schedule*
 celerybeat.pid
+
+# Executável do Tailwind baixado por scripts/tailwind.py
+.tailwind/

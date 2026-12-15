@@ -10,5 +10,14 @@
   },
   "files.exclude": {
     "**/__pycache__": true
+  },
+  "tailwindCSS.experimental.configFile": "assets/tailwind.css",
+  "tailwindCSS.includeLanguages": {
+    "django-html": "html"
+  },
+  "search.exclude": {
+    "static/css/app.css": true,
+    "static/js/htmx.min.js": true,
+    ".tailwind": true
   }
 }
