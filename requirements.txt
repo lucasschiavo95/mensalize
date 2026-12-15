@@ -1,5 +1,5 @@
 django>=5.2,<6
-django-environ>=0.11
+django-environ>=0.14.0
 django-htmx>=1.21
 celery[redis]>=5.4
 psycopg[binary]>=3.2
