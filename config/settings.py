@@ -1,6 +1,9 @@
+import sys
 from pathlib import Path
 
 import environ
+
+from config import sentry
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -53,6 +56,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # /saude/ para o healthcheck do Docker; responde antes de todos
+    "config.saude.SaudeMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # Serve os arquivos estáticos (CSS, JS) também em produção, sem Nginx
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -204,3 +209,32 @@ MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
 
 # Listas (alunos, cobranças, histórico do aluno): itens por página
 ITENS_POR_PAGINA = env.int("ITENS_POR_PAGINA", default=30)
+
+# ------------------------------------------------------------------ Logs
+# Tudo vai para o terminal (no Docker: docker compose logs). LOG_LEVEL=DEBUG
+# mostra mais detalhes; WARNING, menos.
+# Nos testes (manage.py test), só o que for crítico, para não poluir a saída.
+LOG_LEVEL = env("LOG_LEVEL", default="CRITICAL" if sys.argv[1:2] == ["test"] else "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simples": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simples"}},
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    # Sem isso, em produção (DEBUG=False) os erros 500 não aparecem em lugar nenhum
+    "loggers": {"django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}},
+}
+
+# ------------------------------------------------------------------ Sentry
+# Avisa quando acontece um erro em produção (conta grátis em sentry.io).
+# Vazio = desligado. Veja config/sentry.py para o que é (e não é) enviado.
+SENTRY_DSN = env("SENTRY_DSN", default="")
+VERSAO = env("VERSAO", default="")  # commit do deploy; o Dockerfile preenche
+SENTRY_LIGADO = sentry.iniciar(
+    SENTRY_DSN,
+    ambiente=env("SENTRY_AMBIENTE", default="producao"),
+    versao=VERSAO,
+    # Fração das requisições medidas para desempenho (0 a 1): mostra a requisição
+    # em volta de cada erro e onde o tempo foi gasto. 0 = só erros.
+    amostra_traces=env.float("SENTRY_AMOSTRA_TRACES", default=0.1),
+)

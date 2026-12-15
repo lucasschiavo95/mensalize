@@ -125,3 +125,50 @@ jobs:
       - name: Logs do container
         if: failure()
         run: docker logs app || true
+
+  deploy:
+    name: Deploy (compose de produção)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: O modelo do .env de produção é válido
+        run: |
+          cp deploy/producao.env.example .env
+          docker compose -f docker-compose.prod.yml config -q
+      - name: Sobe tudo (Caddy, Gunicorn, Celery, PostgreSQL, Redis) em localhost
+        run: |
+          gerar() { python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom($1)).decode())"; }
+          cat > .env <<FIM
+          DOMINIO=localhost
+          SECRET_KEY=$(gerar 48)
+          POSTGRES_PASSWORD=$(python3 -c "import secrets; print(secrets.token_hex(24))")
+          CHAVE_CRIPTOGRAFIA=$(gerar 32)
+          DEBUG=False
+          ADMIN_URL=painel-ci/
+          EMAIL_URL=smtp+tls://u:p@smtp.exemplo.com:587
+          EMAIL_REMETENTE=Mensalize <nao-responda@exemplo.com>
+          WEB_CONCURRENCY=2
+          FIM
+          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 300
+      # Em localhost o Caddy usa um certificado próprio (-k); com um domínio de verdade, Let's Encrypt
+      - name: Funciona pelo HTTPS
+        run: |
+          set -x
+          test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/entrar/)" = "308 https://localhost/entrar/"
+          curl -skf -D cabecalhos.txt -o pagina.html https://localhost/entrar/
+          grep -qi "^strict-transport-security: max-age=3600" cabecalhos.txt
+          css=$(grep -oE '/static/css/app\.[0-9a-f]+\.css' pagina.html | head -1)
+          curl -skf -o /dev/null "https://localhost$css"
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/saude/)" = 404
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/admin/)" = 404
+          docker compose -f docker-compose.prod.yml exec -T worker celery -A config inspect ping
+      - name: Backup do banco
+        run: |
+          sh deploy/backup.sh
+          gunzip -c backups/mensalize-*.sql.gz | grep -q "CREATE TABLE public.financeiro_cobranca"
+      - name: Logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --no-color --tail 200 || true

@@ -157,7 +157,7 @@ Recomendadas:
   HTTPS, suba para `31536000` (1 ano). O navegador guarda esse prazo: diminuir
   depois não desfaz para quem já acessou.
 - `PROXY_HTTPS=False` só se o Gunicorn receber o HTTPS direto, sem proxy na
-  frente (Render, Railway, Fly e Nginx usam proxy, então deixe como está).
+  frente (Caddy, Render, Railway, Fly e Nginx usam proxy, então deixe como está).
 
 O que já vem ligado:
 
@@ -169,6 +169,83 @@ O que já vem ligado:
 - **Container sem root**, e `.env` fora da imagem (`.dockerignore`).
 - Cabeçalhos do Django: `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`
   (o link de pagamento não vaza para outros sites).
+
+## Deploy (servidor com Docker)
+
+O `docker-compose.prod.yml` sobe tudo num servidor (VPS) com Docker: Caddy (HTTPS
+automático com Let's Encrypt), Gunicorn, Celery (worker e beat), PostgreSQL e Redis.
+Só o Caddy abre portas (80 e 443); banco e Redis ficam fora da internet.
+
+Serve qualquer VPS Linux com 1–2 GB de RAM (Hetzner, DigitalOcean, Contabo, Oracle
+Cloud, Magalu Cloud...).
+
+1. **DNS:** crie um registro `A` do seu domínio apontando para o IP do servidor.
+2. **Servidor:** instale o Docker ([docs.docker.com/engine/install](https://docs.docker.com/engine/install/))
+   e libere as portas 80 e 443 no firewall.
+3. **Código e configuração:**
+
+        git clone https://github.com/lucasschiavo95/mensalize.git
+        cd mensalize
+        cp deploy/producao.env.example .env
+        nano .env    # domínio, chaves, e-mail; os comandos para gerar as chaves estão no arquivo
+
+4. **Subir:**
+
+        docker compose -f docker-compose.prod.yml up -d --build
+
+   O serviço `migrar` roda as migrações e termina; o site sobe depois dele. Se
+   alguma configuração estiver insegura, o `web` não sobe e o log diz o que falta:
+   `docker compose -f docker-compose.prod.yml logs web`.
+5. **Primeiro acesso:** abra `https://seu-dominio/cadastro/`. Para o admin:
+
+        docker compose -f docker-compose.prod.yml exec web python manage.py createsuperuser
+
+6. **Mercado Pago** (se usar): no painel, cadastre o webhook
+   `https://seu-dominio/webhooks/mercadopago/` e o retorno do OAuth
+   `https://seu-dominio/integracoes/mercadopago/retorno/`.
+
+**Atualizar** para a versão mais nova do código:
+
+    git pull
+    VERSAO=$(git rev-parse --short HEAD) docker compose -f docker-compose.prod.yml up -d --build
+
+(`VERSAO` aparece no Sentry: dá para saber qual deploy causou um erro.)
+
+**Backup** do banco: `sh deploy/backup.sh` gera `backups/mensalize-DATA.sql.gz` e
+apaga os com mais de 14 dias. Agende todo dia (`crontab -e`) e copie a pasta
+`backups/` para fora do servidor de vez em quando; o comando para restaurar está
+no próprio script.
+
+**Logs:** `docker compose -f docker-compose.prod.yml logs -f web worker`. O
+`LOG_LEVEL` (padrão `INFO`) controla o detalhe. Os logs giram sozinhos (até 50 MB
+por serviço).
+
+**Saúde:** o Docker chama `/saude/` (banco e Redis respondendo) a cada 30 s e
+mostra o `web` como `unhealthy` se falhar. O Caddy não expõe esse endereço.
+
+O CI sobe esse mesmo compose a cada push (job **Deploy**) e testa HTTPS, CSS,
+worker e backup.
+
+## Sentry (avisos de erro)
+
+Com `SENTRY_DSN` definido, todo erro em produção (no site e nas tarefas do
+Celery) vai para o [Sentry](https://sentry.io), que avisa por e-mail. O plano
+grátis basta.
+
+1. Crie uma conta e um projeto **Django** no Sentry.
+2. Copie o DSN (Settings > Projects > Client Keys) para `SENTRY_DSN` no `.env`.
+3. Suba de novo e confira: `docker compose -f docker-compose.prod.yml exec web python manage.py testar_sentry`.
+
+O que é enviado: o erro, as linhas de código, a URL (sem o token dos links de
+pagamento) e os ids do usuário e da organização. **Não** vão nomes, e-mails,
+telefones, corpo de formulários e webhooks, cookies, variáveis locais nem
+parâmetros das consultas SQL (`config/sentry.py`).
+
+Também vem ligado:
+
+- **Desempenho:** 10% das requisições são medidas (`SENTRY_AMOSTRA_TRACES`, de 0 a 1).
+- **Crons:** cada tarefa agendada do Celery vira um monitor; o Sentry avisa se a
+  geração de cobranças ou o envio de lembretes falhar **ou não rodar**.
 
 ## VS Code
 
@@ -252,7 +329,8 @@ a cada push no `main` e em cada pull request:
 - **Ruff:** lint e formatação (veja "Qualidade do código");
 - **CSS em dia:** `scripts/tailwind.py check`;
 - **Imagem de produção:** build do `Dockerfile`, que a imagem recusa configuração
-  insegura e que sobe servindo o CSS.
+  insegura e que sobe servindo o CSS;
+- **Deploy:** sobe o `docker-compose.prod.yml` inteiro e testa HTTPS, worker e backup.
 
 O Dependabot abre pull requests uma vez por mês com versões novas das actions e das
 dependências Python; o CI de cada um mostra se a atualização quebra algo.
@@ -285,6 +363,8 @@ O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pe
 - `apps/financeiro/gateways` – interface comum (`base.py`) e integração com o Mercado Pago (`mercadopago.py`)
 - `assets/tailwind.css` – fonte do CSS; `static/css/app.css` é gerado a partir dela por `scripts/tailwind.py`
 - `config/checks.py` – verificações de produção (`manage.py check --deploy`)
+- `config/sentry.py` – Sentry (o que é e o que não é enviado); `config/saude.py` – `/saude/`
+- `docker-compose.prod.yml` e `deploy/` – produção (Caddy, modelo do `.env`, backup)
 
 ## Decisões
 
@@ -317,6 +397,7 @@ O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pe
 - [x] Configurações de segurança para produção
 - [x] Lint e formatação com Ruff
 - [x] Paginação das listas
+- [x] Deploy com Docker Compose (Caddy + HTTPS), backup e Sentry
 - [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Recuperar e alterar senha
 - [x] Histórico de cobranças na página do aluno

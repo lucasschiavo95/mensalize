@@ -7,3 +7,4 @@ gunicorn>=23
 requests>=2.32
 cryptography>=44
 whitenoise>=6.12
+sentry-sdk>=3.1,<4

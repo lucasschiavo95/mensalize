@@ -1,3 +1,5 @@
+import sentry_sdk
+
 from .models import Organizacao
 
 
@@ -14,4 +16,8 @@ class OrganizacaoMiddleware:
         request.organizacao = None
         if request.user.is_authenticated:
             request.organizacao = Organizacao.objects.filter(membros__usuario=request.user).first()
+            # Só os números: no Sentry dá para ver quem foi afetado sem enviar nome nem e-mail
+            sentry_sdk.set_user({"id": request.user.pk})
+            if request.organizacao:
+                sentry_sdk.set_tag("organizacao", request.organizacao.pk)
         return self.get_response(request)
