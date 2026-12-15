@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -63,7 +65,7 @@ class LimiteDeLoginTest(TestCase):
 PRODUCAO = dict(
     CHAVE_CRIPTOGRAFIA=CHAVE_OK, URL_PUBLICA="https://m.exemplo.com", ADMIN_URL="painel-x/",
     MERCADOPAGO_CLIENT_ID="1", MERCADOPAGO_WEBHOOK_SECRET="s",
-    EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+    MAILERS={"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend"}},
     DEFAULT_FROM_EMAIL="Mensalize <nao-responda@m.exemplo.com>",
 )
 
@@ -101,7 +103,7 @@ class VerificacoesDeProducaoTest(TestCase):
 
     def test_sem_servidor_de_email(self):
         backend = "django.core.mail.backends.console.EmailBackend"
-        self.assertEqual(self.ids(EMAIL_BACKEND=backend), ["mensalize.E007"])
+        self.assertEqual(self.ids(MAILERS={"default": {"BACKEND": backend}}), ["mensalize.E007"])
 
     def test_remetente_padrao(self):
         self.assertEqual(self.ids(DEFAULT_FROM_EMAIL="Mensalize <nao-responda@localhost>"), ["mensalize.E008"])
@@ -122,7 +124,7 @@ class SemScriptsDeForaTest(TestCase):
     def test_css_compilado_existe_e_tem_as_classes(self):
         from django.contrib.staticfiles import finders
 
-        css = open(finders.find("css/app.css"), encoding="utf-8").read()
+        css = Path(finders.find("css/app.css")).read_text(encoding="utf-8")
         for classe in (".bg-gray-50", ".sm\\:table-cell", ".text-red-700", ".errorlist"):
             self.assertIn(classe, css)
 
@@ -132,6 +134,7 @@ class SemScriptsDeForaTest(TestCase):
         resp = self.client.get("/static/css/app.css")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"].split(";")[0], "text/css")
+        resp.close()
 
     def test_htmx_e_a_versao_oficial(self):
         import base64
@@ -139,7 +142,7 @@ class SemScriptsDeForaTest(TestCase):
 
         from django.contrib.staticfiles import finders
 
-        dados = open(finders.find("js/htmx.min.js"), "rb").read()
+        dados = Path(finders.find("js/htmx.min.js")).read_bytes()
         sri = base64.b64encode(hashlib.sha384(dados).digest()).decode()
         # hash publicado pelo projeto htmx para a 2.0.4
         self.assertEqual(sri, "HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+")

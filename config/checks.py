@@ -58,7 +58,7 @@ def verificar_producao(app_configs, **kwargs):
             id="mensalize.E006",
         ))
 
-    if settings.EMAIL_BACKEND.rsplit(".", 2)[-2] in ("console", "locmem", "dummy", "filebased"):
+    if settings.MAILERS["default"]["BACKEND"].rsplit(".", 2)[-2] in ("console", "locmem", "dummy", "filebased"):
         erros.append(Error(
             "Nenhum servidor de e-mail configurado: a recuperação de senha não chega a ninguém.",
             hint="Defina EMAIL_URL, ex.: smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587",

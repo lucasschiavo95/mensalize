@@ -81,8 +81,8 @@ class Matricula(DaOrganizacao):
         return f"{self.aluno} — {self.plano}"
 
     @classmethod
-    def from_db(cls, db, field_names, values):
-        obj = super().from_db(db, field_names, values)
+    def from_db(cls, db, field_names, values, **kwargs):
+        obj = super().from_db(db, field_names, values, **kwargs)
         obj._status_original = obj.status
         return obj
 

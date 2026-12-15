@@ -3,7 +3,7 @@
 [![CI](https://github.com/lucasschiavo95/mensalize/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/mensalize/actions/workflows/ci.yml)
 
 Cobrança recorrente para escolinhas, professores e personal trainers.
-Django 5 + HTMX + Tailwind, PostgreSQL e Celery/Redis.
+Django 6 + HTMX + Tailwind, PostgreSQL e Celery/Redis.
 
 ## Rodando com Docker
 
