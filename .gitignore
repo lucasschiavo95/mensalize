@@ -4,3 +4,7 @@ __pycache__/
 db.sqlite3
 staticfiles/
 .venv/
+
+# Agendador do Celery (beat)
+celerybeat-schedule*
+celerybeat.pid

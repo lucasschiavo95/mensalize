@@ -1,18 +1,21 @@
 {% load dinheiro %}
-<tr id="cobranca-{{ c.pk }}">
-  <td class="p-3">{{ c.matricula.aluno }}</td>
-  <td>{{ c.vencimento|date:"d/m/Y" }}</td>
-  <td>{{ c.valor_centavos|reais }}</td>
-  <td>
-    {% if c.status == "paga" %}<span class="text-green-700">Paga</span>
-    {% elif c.vencida %}<span class="text-red-700">Vencida</span>
-    {% else %}<span class="text-amber-700">{{ c.get_status_display }}</span>{% endif %}
+{# No celular: vencimento e status aparecem embaixo do nome; colunas próprias só a partir de sm #}
+<tr id="cobranca-{{ c.pk }}" class="align-top sm:align-middle">
+  <td class="p-3">
+    <span class="font-medium sm:font-normal">{{ c.matricula.aluno }}</span>
+    <span class="block sm:hidden text-xs text-gray-500 mt-0.5">Vence {{ c.vencimento|date:"d/m" }}</span>
+    <span class="block sm:hidden text-xs">{% include "financeiro/_status_cobranca.html" %}</span>
   </td>
+  <td class="p-3 hidden sm:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
+  <td class="p-3 whitespace-nowrap">{{ c.valor_centavos|reais }}</td>
+  <td class="p-3 hidden sm:table-cell">{% include "financeiro/_status_cobranca.html" %}</td>
   <td class="p-3 text-right whitespace-nowrap">
     {% if c.status == "pendente" %}
-      {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="underline mr-3">WhatsApp</a>{% endif %}
-      <button class="underline" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro"}'
-              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Marcar como paga em dinheiro?">Dar baixa</button>
+      <div class="flex flex-col items-end gap-2 sm:flex-row sm:justify-end sm:gap-3">
+        {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="underline">WhatsApp</a>{% endif %}
+        <button class="underline" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro"}'
+                hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Marcar como paga em dinheiro?">Dar baixa</button>
+      </div>
     {% endif %}
   </td>
 </tr>
