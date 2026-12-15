@@ -1,0 +1,12 @@
+# Abre pull requests quando sair versão nova das actions do CI ou das
+# dependências Python. Uma vez por mês, para não virar ruído.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly

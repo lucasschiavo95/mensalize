@@ -1,5 +1,7 @@
 # Mensalize
 
+[![CI](https://github.com/lucasschiavo95/mensalize/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/mensalize/actions/workflows/ci.yml)
+
 Cobrança recorrente para escolinhas, professores e personal trainers.
 Django 5 + HTMX + Tailwind, PostgreSQL e Celery/Redis.
 
@@ -241,6 +243,18 @@ no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 
     python manage.py test
 
+Localmente os testes usam SQLite. No GitHub, o CI (`.github/workflows/ci.yml`) roda
+a cada push no `main` e em cada pull request:
+
+- **Testes (PostgreSQL):** `check`, migrações esquecidas e os testes no PostgreSQL 17,
+  o mesmo banco de produção;
+- **CSS em dia:** `scripts/tailwind.py check`;
+- **Imagem de produção:** build do `Dockerfile`, que a imagem recusa configuração
+  insegura e que sobe servindo o CSS.
+
+O Dependabot abre pull requests uma vez por mês com versões novas das actions e das
+dependências Python; o CI de cada um mostra se a atualização quebra algo.
+
 ## Comandos úteis
 
     python manage.py gerar_cobrancas      # gera cobranças e Pix sem depender do Celery
@@ -282,6 +296,7 @@ no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 - [ ] Testar a integração com usuários de teste do Mercado Pago (exige túnel HTTPS)
 - [ ] Pix Automático (quando o Mercado Pago liberar na API)
 - [x] Lembretes por e-mail (D-3, D0, D+3) com Celery
+- [x] CI no GitHub Actions
 - [x] Configurações de segurança para produção
 - [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Recuperar e alterar senha

@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# O CI só lê o repositório
+permissions:
+  contents: read
+
+# Um push novo cancela o CI anterior do mesmo branch
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mensalize
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SECRET_KEY: so-para-o-ci
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/mensalize
+    steps:
+      # Actions fixadas pelo commit (o comentário diz a versão): uma tag pode ser movida, o commit não
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+      - name: Verificações do Django
+        run: python manage.py check
+      - name: Nenhuma migração esquecida
+        run: python manage.py makemigrations --check --dry-run
+      - name: Testes
+        run: python manage.py test
+
+  css:
+    name: CSS em dia
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache do executável do Tailwind
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tailwind
+          key: tailwind-${{ runner.os }}-${{ hashFiles('scripts/tailwind.py') }}
+      # Falha se alguém mudou classes nos templates e esqueceu de rodar o build
+      - name: static/css/app.css corresponde aos templates
+        run: python3 scripts/tailwind.py check
+
+  docker:
+    name: Imagem de produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build -t mensalize .
+      - name: Recusa configuração insegura
+        run: |
+          if docker run --rm -e SECRET_KEY=fraca mensalize; then
+            echo "::error::A imagem subiu com configuração insegura"
+            exit 1
+          fi
+      - name: Sobe com configuração de produção e serve o CSS
+        run: |
+          gerar() { python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom($1)).decode())"; }
+          docker run -d --name app -p 8000:8000 \
+            -e SECRET_KEY="$(gerar 48)" -e CHAVE_CRIPTOGRAFIA="$(gerar 32)" \
+            -e HTTPS=True -e ALLOWED_HOSTS=localhost -e ADMIN_URL=painel-ci \
+            -e URL_PUBLICA=https://localhost \
+            -e EMAIL_URL=smtp+tls://u:p@smtp.exemplo.com:587 \
+            -e EMAIL_REMETENTE="Mensalize <nao-responda@exemplo.com>" \
+            -e DATABASE_URL=sqlite:////tmp/db.sqlite3 \
+            mensalize
+          for i in $(seq 1 30); do
+            curl -sf -o /dev/null -H "X-Forwarded-Proto: https" http://localhost:8000/entrar/ && break
+            sleep 1
+          done
+          pagina=$(curl -sf -H "X-Forwarded-Proto: https" http://localhost:8000/entrar/)
+          css=$(echo "$pagina" | grep -oE '/static/css/app\.[0-9a-f]+\.css' | head -1)
+          test -n "$css" || { echo "::error::A página não aponta para o CSS com hash"; exit 1; }
+          curl -sf -o /dev/null -H "X-Forwarded-Proto: https" "http://localhost:8000$css"
+          # sem o cabeçalho do proxy, HTTP vira HTTPS
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/entrar/)" = 301
+      - name: Logs do container
+        if: failure()
+        run: docker logs app || true
