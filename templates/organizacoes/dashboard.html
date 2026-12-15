@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load dinheiro %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Resumo do mês</h1>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+  <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">Recebido</p><p class="text-2xl font-semibold">{{ resumo.recebido|reais }}</p></div>
+  <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">A receber</p><p class="text-2xl font-semibold">{{ resumo.pendente|reais }}</p></div>
+  <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">Inadimplentes</p><p class="text-2xl font-semibold">{{ resumo.inadimplentes }}</p></div>
+</div>
+<div class="grid md:grid-cols-2 gap-6">
+  <section>
+    <h2 class="font-semibold mb-2">Em atraso</h2>
+    <ul class="bg-white rounded-xl shadow-sm divide-y">
+      {% for c in vencidas %}<li class="p-3 flex justify-between text-sm"><span>{{ c.matricula.aluno }}</span><span>{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span></li>
+      {% empty %}<li class="p-3 text-sm text-gray-500">Ninguém em atraso.</li>{% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2 class="font-semibold mb-2">Próximos vencimentos</h2>
+    <ul class="bg-white rounded-xl shadow-sm divide-y">
+      {% for c in proximas %}<li class="p-3 flex justify-between text-sm"><span>{{ c.matricula.aluno }}</span><span>{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span></li>
+      {% empty %}<li class="p-3 text-sm text-gray-500">Nenhuma cobrança pendente.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

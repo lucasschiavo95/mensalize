@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Cobranças</h1>
+<div class="flex gap-2 mb-4 text-sm">
+  <a href="?" class="px-3 py-1 rounded-full {% if not status %}bg-black text-white{% else %}bg-white{% endif %}">Todas</a>
+  <a href="?status=pendente" class="px-3 py-1 rounded-full {% if status == 'pendente' %}bg-black text-white{% else %}bg-white{% endif %}">Pendentes</a>
+  <a href="?status=vencidas" class="px-3 py-1 rounded-full {% if status == 'vencidas' %}bg-black text-white{% else %}bg-white{% endif %}">Vencidas</a>
+  <a href="?status=paga" class="px-3 py-1 rounded-full {% if status == 'paga' %}bg-black text-white{% else %}bg-white{% endif %}">Pagas</a>
+</div>
+<table class="w-full bg-white rounded-xl shadow-sm text-sm">
+  <thead class="text-left text-gray-500"><tr><th class="p-3">Aluno</th><th>Vencimento</th><th>Valor</th><th>Status</th><th></th></tr></thead>
+  <tbody class="divide-y">
+    {% for c in cobrancas %}{% include "financeiro/_linha_cobranca.html" %}
+    {% empty %}<tr><td colspan="5" class="p-3 text-gray-500">Nenhuma cobrança.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

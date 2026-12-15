@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load dinheiro %}
+{% block content %}
+<div class="flex items-center justify-between mb-4">
+  <h1 class="text-2xl font-semibold">{{ aluno.nome }}</h1>
+  <a href="{% url 'aluno_editar' aluno.pk %}" class="text-sm underline">Editar</a>
+</div>
+<p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|default:"Sem telefone" }} · {{ aluno.email|default:"Sem e-mail" }}</p>
+<div class="grid md:grid-cols-2 gap-6">
+  <section>
+    <h2 class="font-semibold mb-2">Matrículas</h2>
+    <ul class="bg-white rounded-xl shadow-sm divide-y">
+      {% for m in matriculas %}<li class="p-3 text-sm flex justify-between"><span>{{ m.plano }} · dia {{ m.dia_vencimento }}</span><span>{{ m.valor_mensal_centavos|reais }} · {{ m.get_status_display }}</span></li>
+      {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="bg-white p-4 rounded-xl shadow-sm">
+    <h2 class="font-semibold mb-2">Nova matrícula</h2>
+    <form method="post">{% csrf_token %}
+      {{ form.as_div }}
+      <button class="bg-black text-white rounded-lg px-4 py-2 text-sm">Matricular</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

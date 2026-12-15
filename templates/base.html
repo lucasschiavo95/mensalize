@@ -1,0 +1,35 @@
+{% load static %}<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Mensalize{% endblock %}</title>
+  {# MVP: Tailwind e HTMX via CDN. Em produção, gere o CSS com o Tailwind CLI. #}
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    form input:not([type=checkbox]), form select { width:100%; border:1px solid #d1d5db; border-radius:.5rem; padding:.5rem .75rem; margin-top:.25rem; }
+    form div { margin-bottom: .75rem; }
+    form label { font-size:.875rem; color:#374151; }
+    .errorlist { color:#b91c1c; font-size:.8rem; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% if user.is_authenticated and request.organizacao %}
+  <nav class="bg-white border-b">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap gap-4 items-center text-sm">
+      <a href="{% url 'dashboard' %}" class="font-semibold">{{ request.organizacao.nome }}</a>
+      <a href="{% url 'alunos_lista' %}" class="text-gray-600 hover:text-black">Alunos</a>
+      <a href="{% url 'planos_lista' %}" class="text-gray-600 hover:text-black">Planos</a>
+      <a href="{% url 'cobrancas_lista' %}" class="text-gray-600 hover:text-black">Cobranças</a>
+      <form method="post" action="{% url 'logout' %}" class="ml-auto">{% csrf_token %}
+        <button class="text-gray-500 hover:text-black">Sair</button>
+      </form>
+    </div>
+  </nav>
+  {% endif %}
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

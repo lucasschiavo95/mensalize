@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm">
+  <h1 class="text-xl font-semibold mb-1">Bem-vindo!</h1>
+  <p class="text-sm text-gray-600 mb-4">Como se chama seu negócio?</p>
+  <form method="post">{% csrf_token %}
+    {{ form.as_div }}
+    <button class="w-full bg-black text-white rounded-lg py-2">Começar</button>
+  </form>
+</div>
+{% endblock %}

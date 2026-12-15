@@ -1,0 +1,18 @@
+{% load dinheiro %}
+<tr id="cobranca-{{ c.pk }}">
+  <td class="p-3">{{ c.matricula.aluno }}</td>
+  <td>{{ c.vencimento|date:"d/m/Y" }}</td>
+  <td>{{ c.valor_centavos|reais }}</td>
+  <td>
+    {% if c.status == "paga" %}<span class="text-green-700">Paga</span>
+    {% elif c.vencida %}<span class="text-red-700">Vencida</span>
+    {% else %}<span class="text-amber-700">{{ c.get_status_display }}</span>{% endif %}
+  </td>
+  <td class="p-3 text-right whitespace-nowrap">
+    {% if c.status == "pendente" %}
+      {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="underline mr-3">WhatsApp</a>{% endif %}
+      <button class="underline" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Marcar como paga em dinheiro?">Dar baixa</button>
+    {% endif %}
+  </td>
+</tr>

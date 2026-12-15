@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load dinheiro %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Planos</h1>
+<div class="grid md:grid-cols-2 gap-6">
+  <ul class="bg-white rounded-xl shadow-sm divide-y self-start">
+    {% for p in planos %}<li class="p-3 flex justify-between text-sm"><span>{{ p.nome }}</span><span>{{ p.valor_centavos|reais }}</span></li>
+    {% empty %}<li class="p-3 text-sm text-gray-500">Crie seu primeiro plano.</li>{% endfor %}
+  </ul>
+  <form method="post" class="bg-white p-4 rounded-xl shadow-sm">{% csrf_token %}
+    <h2 class="font-semibold mb-2">Novo plano</h2>
+    {{ form.as_div }}
+    <button class="bg-black text-white rounded-lg px-4 py-2 text-sm">Criar</button>
+  </form>
+</div>
+{% endblock %}

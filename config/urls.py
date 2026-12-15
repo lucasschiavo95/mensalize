@@ -1,0 +1,24 @@
+from django.contrib import admin
+from django.contrib.auth import views as auth_views
+from django.urls import path
+
+from apps.alunos import views as alunos
+from apps.financeiro import views as financeiro
+from apps.organizacoes import views as org
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("entrar/", auth_views.LoginView.as_view(), name="login"),
+    path("sair/", auth_views.LogoutView.as_view(), name="logout"),
+    path("cadastro/", org.cadastro, name="cadastro"),
+    path("comecar/", org.onboarding, name="onboarding"),
+    path("", org.dashboard, name="dashboard"),
+    path("alunos/", alunos.alunos_lista, name="alunos_lista"),
+    path("alunos/novo/", alunos.aluno_form, name="aluno_novo"),
+    path("alunos/<int:pk>/", alunos.aluno_detalhe, name="aluno_detalhe"),
+    path("alunos/<int:pk>/editar/", alunos.aluno_form, name="aluno_editar"),
+    path("planos/", alunos.planos_lista, name="planos_lista"),
+    path("cobrancas/", financeiro.cobrancas_lista, name="cobrancas_lista"),
+    path("cobrancas/<int:pk>/baixa/", financeiro.cobranca_baixa, name="cobranca_baixa"),
+    path("pagar/<str:token>/", financeiro.pagar, name="pagar"),
+]
