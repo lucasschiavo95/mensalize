@@ -5,7 +5,7 @@
   <a href="{% url 'aluno_novo' %}" class="bg-black text-white rounded-lg px-4 py-2 text-sm">Novo aluno</a>
 </div>
 <input type="search" name="q" value="{{ busca }}" placeholder="Buscar por nome…"
-       class="w-full border rounded-lg px-3 py-2 mb-4"
+       class="w-full border border-gray-300 rounded-lg px-3 py-2 mb-4"
        hx-get="{% url 'alunos_lista' %}" hx-trigger="input changed delay:300ms, search" hx-target="#tabela">
 <div id="tabela">{% include "alunos/_tabela.html" %}</div>
 {% endblock %}

@@ -42,12 +42,20 @@ def onboarding(request):
 @requer_organizacao
 def dashboard(request):
     hoje = timezone.localdate()
-    inicio_mes = hoje.replace(day=1)
     cobrancas = Cobranca.objects.da(request.organizacao)
-    do_mes = cobrancas.filter(vencimento__gte=inicio_mes, vencimento__year=hoje.year, vencimento__month=hoje.month)
-    resumo = do_mes.aggregate(
-        recebido=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PAGA), default=0),
-        pendente=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE), default=0),
+    resumo = cobrancas.aggregate(
+        # Recebido: pagamentos feitos neste mês, mesmo de cobranças de meses anteriores
+        recebido=Sum(
+            "valor_centavos",
+            filter=Q(status=Cobranca.Status.PAGA, pago_em__year=hoje.year, pago_em__month=hoje.month),
+            default=0,
+        ),
+        # A receber: cobranças com vencimento neste mês que ainda estão em aberto
+        pendente=Sum(
+            "valor_centavos",
+            filter=Q(status=Cobranca.Status.PENDENTE, vencimento__year=hoje.year, vencimento__month=hoje.month),
+            default=0,
+        ),
     )
     vencidas = cobrancas.filter(status=Cobranca.Status.PENDENTE, vencimento__lt=hoje).select_related("matricula__aluno")
     resumo["inadimplentes"] = vencidas.aggregate(n=Count("matricula__aluno", distinct=True))["n"]

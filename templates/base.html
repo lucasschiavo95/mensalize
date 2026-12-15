@@ -16,7 +16,7 @@
 </head>
 <body class="bg-gray-50 text-gray-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   {% if user.is_authenticated and request.organizacao %}
-  <nav class="bg-white border-b">
+  <nav class="bg-white border-b border-gray-200">
     <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap gap-4 items-center text-sm">
       <a href="{% url 'dashboard' %}" class="font-semibold">{{ request.organizacao.nome }}</a>
       <a href="{% url 'alunos_lista' %}" class="text-gray-600 hover:text-black">Alunos</a>

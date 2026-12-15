@@ -9,7 +9,7 @@
 </div>
 <table class="w-full bg-white rounded-xl shadow-sm text-sm">
   <thead class="text-left text-gray-500"><tr><th class="p-3">Aluno</th><th>Vencimento</th><th>Valor</th><th>Status</th><th></th></tr></thead>
-  <tbody class="divide-y">
+  <tbody class="divide-y divide-gray-200">
     {% for c in cobrancas %}{% include "financeiro/_linha_cobranca.html" %}
     {% empty %}<tr><td colspan="5" class="p-3 text-gray-500">Nenhuma cobrança.</td></tr>{% endfor %}
   </tbody>

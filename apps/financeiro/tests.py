@@ -113,3 +113,33 @@ class ReaisTest(TestCase):
     def test_formato(self):
         self.assertEqual(reais(1234567), "R$ 12.345,67")
         self.assertEqual(reais(5), "R$ 0,05")
+
+
+class DashboardRecebidoTest(TestCase):
+    """O 'Recebido' do painel soma pelo mês do pagamento, não do vencimento."""
+
+    def test_recebido_usa_data_do_pagamento(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        org, user, m = criar_org("A")
+        agora = timezone.now()
+        hoje = timezone.localdate()
+        mes_passado = (hoje.replace(day=1) - timedelta(days=1)).replace(day=10)
+        # Cobrança do mês passado paga agora: entra no recebido
+        Cobranca.objects.create(
+            organizacao=org, matricula=m, competencia=mes_passado.replace(day=1),
+            valor_centavos=10000, vencimento=mes_passado,
+            status=Cobranca.Status.PAGA, pago_em=agora,
+        )
+        # Cobrança deste mês paga no mês passado (adiantada): não entra
+        Cobranca.objects.create(
+            organizacao=org, matricula=m, competencia=hoje.replace(day=1),
+            valor_centavos=5000, vencimento=hoje.replace(day=10),
+            status=Cobranca.Status.PAGA, pago_em=agora - timedelta(days=40),
+        )
+        self.client.force_login(user)
+        resumo = self.client.get(reverse("dashboard")).context["resumo"]
+        self.assertEqual(resumo["recebido"], 10000)
+        self.assertEqual(resumo["pendente"], 0)

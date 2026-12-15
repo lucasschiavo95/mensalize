@@ -9,7 +9,7 @@
 <div class="grid md:grid-cols-2 gap-6">
   <section>
     <h2 class="font-semibold mb-2">Matrículas</h2>
-    <ul class="bg-white rounded-xl shadow-sm divide-y">
+    <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
       {% for m in matriculas %}<li class="p-3 text-sm flex justify-between"><span>{{ m.plano }} · dia {{ m.dia_vencimento }}</span><span>{{ m.valor_mensal_centavos|reais }} · {{ m.get_status_display }}</span></li>
       {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas.</li>{% endfor %}
     </ul>

@@ -10,14 +10,14 @@
 <div class="grid md:grid-cols-2 gap-6">
   <section>
     <h2 class="font-semibold mb-2">Em atraso</h2>
-    <ul class="bg-white rounded-xl shadow-sm divide-y">
+    <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
       {% for c in vencidas %}<li class="p-3 flex justify-between text-sm"><span>{{ c.matricula.aluno }}</span><span>{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span></li>
       {% empty %}<li class="p-3 text-sm text-gray-500">Ninguém em atraso.</li>{% endfor %}
     </ul>
   </section>
   <section>
     <h2 class="font-semibold mb-2">Próximos vencimentos</h2>
-    <ul class="bg-white rounded-xl shadow-sm divide-y">
+    <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
       {% for c in proximas %}<li class="p-3 flex justify-between text-sm"><span>{{ c.matricula.aluno }}</span><span>{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span></li>
       {% empty %}<li class="p-3 text-sm text-gray-500">Nenhuma cobrança pendente.</li>{% endfor %}
     </ul>

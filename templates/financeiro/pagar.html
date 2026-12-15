@@ -9,7 +9,7 @@
   {% if c.status == "paga" %}
     <p class="mt-6 text-green-700 font-semibold">Pagamento confirmado. Obrigado!</p>
   {% elif c.pix_copia_cola %}
-    <textarea readonly class="w-full border rounded-lg p-2 mt-6 text-xs" rows="4">{{ c.pix_copia_cola }}</textarea>
+    <textarea readonly class="w-full border border-gray-300 rounded-lg p-2 mt-6 text-xs" rows="4">{{ c.pix_copia_cola }}</textarea>
     <p class="text-xs text-gray-500 mt-1">Copie o código acima e pague no app do seu banco.</p>
   {% else %}
     <p class="mt-6 text-sm text-gray-500">O código Pix aparece aqui quando a integração com o gateway estiver ativa.</p>

@@ -1,4 +1,4 @@
-<ul class="bg-white rounded-xl shadow-sm divide-y">
+<ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
   {% for a in alunos %}
   <li><a href="{% url 'aluno_detalhe' a.pk %}" class="p-3 flex justify-between hover:bg-gray-50">
     <span>{{ a.nome }}</span>

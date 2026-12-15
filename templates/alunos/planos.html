@@ -3,7 +3,7 @@
 {% block content %}
 <h1 class="text-2xl font-semibold mb-4">Planos</h1>
 <div class="grid md:grid-cols-2 gap-6">
-  <ul class="bg-white rounded-xl shadow-sm divide-y self-start">
+  <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200 self-start">
     {% for p in planos %}<li class="p-3 flex justify-between text-sm"><span>{{ p.nome }}</span><span>{{ p.valor_centavos|reais }}</span></li>
     {% empty %}<li class="p-3 text-sm text-gray-500">Crie seu primeiro plano.</li>{% endfor %}
   </ul>
