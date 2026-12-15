@@ -10,3 +10,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # O requirements.txt usa faixas (>=): só abre PR quando a versão nova
+    # fica fora da faixa (ex.: Django 6), não para subir o mínimo à toa
+    versioning-strategy: increase-if-necessary
