@@ -18,7 +18,7 @@ o endereço muda com `ADMIN_URL`).
 ## Rodando sem Docker (SQLite)
 
     python -m venv .venv && source .venv/bin/activate
-    pip install -r requirements.txt
+    pip install -r requirements-dev.txt
     echo -e "SECRET_KEY=dev\nDEBUG=True" > .env
     python manage.py migrate
     python manage.py runserver
@@ -32,7 +32,7 @@ Os comandos abaixo são do PowerShell, dentro da pasta do projeto.
 
     python -m venv .venv
     .venv\Scripts\Activate.ps1
-    pip install -r requirements.txt
+    pip install -r requirements-dev.txt
     copy .env.example .env
     # edite o .env: apague a linha DATABASE_URL e troque o SECRET_KEY
     python manage.py migrate
@@ -179,6 +179,7 @@ A pasta `.vscode` já vem configurada:
 - trata os `.html` da pasta `templates` como templates Django
 - **F5** roda o servidor com o debugger; também há as opções "Testes" e "Gerar cobranças"
 - **Terminal > Run Task > Tailwind: watch** recompila o CSS enquanto você edita os templates
+- ao salvar um `.py`, o Ruff formata o arquivo; com Ctrl+S explícito também organiza os imports e corrige o que dá
 
 Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** depois).
 
@@ -248,12 +249,27 @@ a cada push no `main` e em cada pull request:
 
 - **Testes (PostgreSQL):** `check`, migrações esquecidas e os testes no PostgreSQL 17,
   o mesmo banco de produção;
+- **Ruff:** lint e formatação (veja "Qualidade do código");
 - **CSS em dia:** `scripts/tailwind.py check`;
 - **Imagem de produção:** build do `Dockerfile`, que a imagem recusa configuração
   insegura e que sobe servindo o CSS.
 
 O Dependabot abre pull requests uma vez por mês com versões novas das actions e das
 dependências Python; o CI de cada um mostra se a atualização quebra algo.
+
+## Qualidade do código
+
+O [Ruff](https://docs.astral.sh/ruff/) faz o lint e a formatação. A configuração fica
+no `pyproject.toml` (linhas de até 120 caracteres; regras do pyflakes, bugbear, Django,
+imports ordenados, datetime sem fuso, entre outras) e a versão é fixada no
+`requirements-dev.txt`, para o seu computador e o CI formatarem igual.
+
+    ruff check .          # aponta problemas
+    ruff check --fix .    # corrige o que dá para corrigir sozinho
+    ruff format .         # formata o código
+
+O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pelo
+`ruff check`. As migrações (geradas pelo Django) ficam de fora.
 
 ## Comandos úteis
 
@@ -298,6 +314,7 @@ dependências Python; o CI de cada um mostra se a atualização quebra algo.
 - [x] Lembretes por e-mail (D-3, D0, D+3) com Celery
 - [x] CI no GitHub Actions
 - [x] Configurações de segurança para produção
+- [x] Lint e formatação com Ruff
 - [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Recuperar e alterar senha
 - [x] Histórico de cobranças na página do aluno

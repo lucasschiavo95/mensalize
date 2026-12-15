@@ -19,8 +19,12 @@ def criar_org(nome, cobrar_a_partir_de=date(2026, 12, 1)):
     plano = Plano.objects.create(organizacao=org, nome="Mensal", valor_centavos=15000)
     aluno = Aluno.objects.create(organizacao=org, nome=f"Aluno {nome}", telefone="11999999999")
     matricula = Matricula.objects.create(
-        organizacao=org, aluno=aluno, plano=plano, dia_vencimento=10,
-        desconto_centavos=1000, inicio=date(2026, 1, 1),
+        organizacao=org,
+        aluno=aluno,
+        plano=plano,
+        dia_vencimento=10,
+        desconto_centavos=1000,
+        inicio=date(2026, 1, 1),
         # simula uma matrícula cadastrada nesta data (os testes usam datas fixas)
         cobrar_a_partir_de=cobrar_a_partir_de,
     )
@@ -89,7 +93,7 @@ class IsolamentoEntreOrganizacoesTest(TestCase):
 
 class FluxoTelasTest(TestCase):
     def test_baixa_manual_via_htmx(self):
-        org, user, _ = criar_org("A")
+        _, user, _ = criar_org("A")
         gerar_cobrancas(date(2026, 12, 5))
         c = Cobranca.objects.get()
         self.client.force_login(user)
@@ -131,15 +135,23 @@ class DashboardRecebidoTest(TestCase):
         mes_passado = (hoje.replace(day=1) - timedelta(days=1)).replace(day=10)
         # Cobrança do mês passado paga agora: entra no recebido
         Cobranca.objects.create(
-            organizacao=org, matricula=m, competencia=mes_passado.replace(day=1),
-            valor_centavos=10000, vencimento=mes_passado,
-            status=Cobranca.Status.PAGA, pago_em=agora,
+            organizacao=org,
+            matricula=m,
+            competencia=mes_passado.replace(day=1),
+            valor_centavos=10000,
+            vencimento=mes_passado,
+            status=Cobranca.Status.PAGA,
+            pago_em=agora,
         )
         # Cobrança deste mês paga no mês passado (adiantada): não entra
         Cobranca.objects.create(
-            organizacao=org, matricula=m, competencia=hoje.replace(day=1),
-            valor_centavos=5000, vencimento=hoje.replace(day=10),
-            status=Cobranca.Status.PAGA, pago_em=agora - timedelta(days=40),
+            organizacao=org,
+            matricula=m,
+            competencia=hoje.replace(day=1),
+            valor_centavos=5000,
+            vencimento=hoje.replace(day=10),
+            status=Cobranca.Status.PAGA,
+            pago_em=agora - timedelta(days=40),
         )
         self.client.force_login(user)
         resumo = self.client.get(reverse("dashboard")).context["resumo"]

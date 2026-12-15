@@ -11,3 +11,4 @@ staticfiles
 celerybeat-schedule*
 celerybeat.pid
 .tailwind
+.ruff_cache

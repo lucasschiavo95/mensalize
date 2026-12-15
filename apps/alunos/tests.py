@@ -183,8 +183,12 @@ class HistoricoAlunoTest(TestCase):
         # outro aluno da MESMA escola, e um de outra escola
         outro = Aluno.objects.create(organizacao=self.org, nome="Outro aluno")
         Matricula.objects.create(
-            organizacao=self.org, aluno=outro, plano=self.m.plano, dia_vencimento=10,
-            inicio=date(2026, 1, 1), cobrar_a_partir_de=date(2026, 12, 1),
+            organizacao=self.org,
+            aluno=outro,
+            plano=self.m.plano,
+            dia_vencimento=10,
+            inicio=date(2026, 1, 1),
+            cobrar_a_partir_de=date(2026, 12, 1),
         )
         criar_org("B", cobrar_a_partir_de=date(2026, 12, 1))
         gerar_cobrancas(date(2026, 12, 5))

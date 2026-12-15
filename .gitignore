@@ -11,3 +11,4 @@ celerybeat.pid
 
 # Executável do Tailwind baixado por scripts/tailwind.py
 .tailwind/
+.ruff_cache/

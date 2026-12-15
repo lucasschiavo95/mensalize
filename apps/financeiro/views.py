@@ -88,7 +88,9 @@ def cobranca_cancelar(request, pk):
 
 def pagar(request, token):
     """Página pública que o aluno/responsável abre para pagar."""
-    cobranca = get_object_or_404(Cobranca.objects.select_related("matricula__aluno", "organizacao"), token_publico=token)
+    cobranca = get_object_or_404(
+        Cobranca.objects.select_related("matricula__aluno", "organizacao"), token_publico=token
+    )
     erro_pix = ""
     if cobranca.status == Cobranca.Status.PENDENTE and not cobranca.pix_valido:
         # Gera (ou regenera, se expirou) o Pix na hora em que a pessoa abre a página

@@ -1,9 +1,9 @@
 from django.conf import settings
 from django.contrib.auth import login
-from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
-from django.http import HttpResponseRedirect
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
 from django.db.models import Count, Q, Sum
+from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
@@ -113,9 +113,11 @@ def dashboard(request):
     )
     vencidas = cobrancas.filter(status=Cobranca.Status.PENDENTE, vencimento__lt=hoje).select_related("matricula__aluno")
     resumo["inadimplentes"] = vencidas.aggregate(n=Count("matricula__aluno", distinct=True))["n"]
-    proximas = cobrancas.filter(
-        status=Cobranca.Status.PENDENTE, vencimento__gte=hoje
-    ).select_related("matricula__aluno").order_by("vencimento")[:10]
+    proximas = (
+        cobrancas.filter(status=Cobranca.Status.PENDENTE, vencimento__gte=hoje)
+        .select_related("matricula__aluno")
+        .order_by("vencimento")[:10]
+    )
     return render(
         request,
         "organizacoes/dashboard.html",

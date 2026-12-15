@@ -1,0 +1,24 @@
+# Configuração do Ruff (lint + formatação). Ver "Qualidade do código" no README.
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+extend-exclude = ["**/migrations", ".tailwind"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes: imports e variáveis sem uso, nomes indefinidos
+    "I",       # ordem dos imports
+    "B",       # bugbear: armadilhas comuns
+    "UP",      # sintaxe moderna do Python 3.13
+    "DJ",      # boas práticas do Django
+    "SIM",     # simplificações
+    "C4",      # list/dict/set comprehensions
+    "DTZ",     # datetime sem fuso horário
+    "RUF",     # regras do próprio Ruff
+]
+ignore = [
+    "E501",    # comprimento da linha: quem cuida é o formatador
+    "C408",    # dict(chave=valor) é mais legível em overrides de settings
+    "RUF012",  # atributos de classe mutáveis: padrão do Django (Meta, admin, forms)
+]

@@ -36,7 +36,9 @@ PASTA_BINARIO = RAIZ / ".tailwind"
 
 def nome_do_binario() -> str:
     sistema = {"win32": "windows", "linux": "linux", "darwin": "macos"}.get(sys.platform)
-    arquitetura = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower())
+    arquitetura = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(
+        platform.machine().lower()
+    )
     nome = f"tailwindcss-{sistema}-{arquitetura}" + (".exe" if sistema == "windows" else "")
     if nome not in SHA256:
         sys.exit(f"Sistema não suportado: {sys.platform} {platform.machine()}.")

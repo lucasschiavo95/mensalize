@@ -65,9 +65,17 @@ def aluno_detalhe(request, pk):
         atrasado=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE, vencimento__lt=hoje), default=0),
         pago=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PAGA), default=0),
     )
-    return render(request, "alunos/detalhe.html", {
-        "aluno": aluno, "matriculas": matriculas, "form": form, "cobrancas": cobrancas, "resumo": resumo,
-    })
+    return render(
+        request,
+        "alunos/detalhe.html",
+        {
+            "aluno": aluno,
+            "matriculas": matriculas,
+            "form": form,
+            "cobrancas": cobrancas,
+            "resumo": resumo,
+        },
+    )
 
 
 def _matricula_da_org(request, pk):
@@ -101,8 +109,16 @@ def matricula_editar(request, pk):
 ACOES_MATRICULA = {
     # ação: (status de origem permitidos, novo status, mensagem)
     "pausar": ({Matricula.Status.ATIVA}, Matricula.Status.PAUSADA, "Matrícula pausada: não gera novas cobranças."),
-    "reativar": ({Matricula.Status.PAUSADA}, Matricula.Status.ATIVA, "Matrícula reativada: volta a cobrar a partir de hoje."),
-    "encerrar": ({Matricula.Status.ATIVA, Matricula.Status.PAUSADA}, Matricula.Status.ENCERRADA, "Matrícula encerrada."),
+    "reativar": (
+        {Matricula.Status.PAUSADA},
+        Matricula.Status.ATIVA,
+        "Matrícula reativada: volta a cobrar a partir de hoje.",
+    ),
+    "encerrar": (
+        {Matricula.Status.ATIVA, Matricula.Status.PAUSADA},
+        Matricula.Status.ENCERRADA,
+        "Matrícula encerrada.",
+    ),
 }
 
 
@@ -133,9 +149,11 @@ def planos_lista(request):
         form.instance.organizacao = request.organizacao
         form.save()
         return redirect("planos_lista")
-    planos = Plano.objects.da(request.organizacao).annotate(
-        matriculas_ativas=Count("matriculas", filter=Q(matriculas__status=Matricula.Status.ATIVA))
-    ).order_by("-ativo", "nome")
+    planos = (
+        Plano.objects.da(request.organizacao)
+        .annotate(matriculas_ativas=Count("matriculas", filter=Q(matriculas__status=Matricula.Status.ATIVA)))
+        .order_by("-ativo", "nome")
+    )
     return render(request, "alunos/planos.html", {"planos": planos, "form": form})
 
 
@@ -147,7 +165,9 @@ def plano_editar(request, pk):
     if form.is_valid():
         form.save()
         if plano.valor_centavos != valor_antes:
-            messages.success(request, "Plano atualizado. O novo valor vale para as próximas cobranças; as já geradas não mudam.")
+            messages.success(
+                request, "Plano atualizado. O novo valor vale para as próximas cobranças; as já geradas não mudam."
+            )
         else:
             messages.success(request, "Plano atualizado.")
         return redirect("planos_lista")

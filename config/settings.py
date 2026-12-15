@@ -102,12 +102,19 @@ CACHES = {"default": env.cache_url_config(env("CACHE_URL", default="") or "locme
 # Produção, ex.: EMAIL_URL=smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587
 _email = env.email_url_config(env("EMAIL_URL", default="") or "consolemail://")
 _OPCOES_EMAIL = {  # nome no django-environ -> opção do backend
-    "EMAIL_HOST": "host", "EMAIL_PORT": "port", "EMAIL_HOST_USER": "username",
-    "EMAIL_HOST_PASSWORD": "password", "EMAIL_USE_TLS": "use_tls", "EMAIL_USE_SSL": "use_ssl",
+    "EMAIL_HOST": "host",
+    "EMAIL_PORT": "port",
+    "EMAIL_HOST_USER": "username",
+    "EMAIL_HOST_PASSWORD": "password",
+    "EMAIL_USE_TLS": "use_tls",
+    "EMAIL_USE_SSL": "use_ssl",
 }
-MAILERS = {"default": {"BACKEND": _email["EMAIL_BACKEND"], "OPTIONS": {
-    _OPCOES_EMAIL[k]: v for k, v in _email.items() if k in _OPCOES_EMAIL and v not in (None, "")
-}}}
+MAILERS = {
+    "default": {
+        "BACKEND": _email["EMAIL_BACKEND"],
+        "OPTIONS": {_OPCOES_EMAIL[k]: v for k, v in _email.items() if k in _OPCOES_EMAIL and v not in (None, "")},
+    }
+}
 if MAILERS["default"]["BACKEND"].endswith(".smtp.EmailBackend"):
     MAILERS["default"]["OPTIONS"]["timeout"] = 10
 DEFAULT_FROM_EMAIL = env("EMAIL_REMETENTE", default="Mensalize <nao-responda@localhost>")

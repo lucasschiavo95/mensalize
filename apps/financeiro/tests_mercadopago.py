@@ -41,8 +41,12 @@ def conectar(org, user_id="9001", token="APP_USR-token-a"):
 
 def pagamento_mp(pid="555", status="pending", valor=140.0, ref="cobranca:1", aprovado_em=None):
     return {
-        "id": int(pid), "status": status, "transaction_amount": valor, "external_reference": ref,
-        "date_approved": aprovado_em, "date_of_expiration": "2026-12-30T23:59:59.000-03:00",
+        "id": int(pid),
+        "status": status,
+        "transaction_amount": valor,
+        "external_reference": ref,
+        "date_approved": aprovado_em,
+        "date_of_expiration": "2026-12-30T23:59:59.000-03:00",
         "point_of_interaction": {"transaction_data": {"qr_code": "00020126...PIX", "qr_code_base64": "iVBORw0KGgo="}},
     }
 
@@ -75,9 +79,15 @@ class TokensTest(BaseMP):
         conta = conectar(self.org)
         conta.expira_em = timezone.now() + timedelta(days=5)
         conta.save()
-        post.return_value = resposta(200, {
-            "access_token": "APP_USR-novo", "refresh_token": "TG-novo", "user_id": 9001, "expires_in": 15552000,
-        })
+        post.return_value = resposta(
+            200,
+            {
+                "access_token": "APP_USR-novo",
+                "refresh_token": "TG-novo",
+                "user_id": 9001,
+                "expires_in": 15552000,
+            },
+        )
         self.assertEqual(renovar_tokens_vencendo(), 1)
         enviado = post.call_args.kwargs["json"]
         self.assertEqual(enviado["grant_type"], "refresh_token")
@@ -99,7 +109,9 @@ class OAuthTest(BaseMP):
         self.assertIn("auth.mercadopago.com.br/authorization", resp.url)
         self.assertIn("client_id=123", resp.url)
         self.assertIn("state=" + self.client.session["mp_oauth_state"], resp.url)
-        self.assertIn("redirect_uri=https%3A%2F%2Fmensalize.exemplo.com%2Fintegracoes%2Fmercadopago%2Fretorno%2F", resp.url)
+        self.assertIn(
+            "redirect_uri=https%3A%2F%2Fmensalize.exemplo.com%2Fintegracoes%2Fmercadopago%2Fretorno%2F", resp.url
+        )
 
     @patch("apps.financeiro.gateways.mercadopago.requests.post")
     def test_retorno_com_state_errado_nao_conecta(self, post):
@@ -110,9 +122,16 @@ class OAuthTest(BaseMP):
 
     @patch("apps.financeiro.gateways.mercadopago.requests.post")
     def test_retorno_valido_conecta(self, post):
-        post.return_value = resposta(200, {
-            "access_token": "APP_USR-x", "refresh_token": "TG-y", "user_id": 777, "expires_in": 15552000, "live_mode": True,
-        })
+        post.return_value = resposta(
+            200,
+            {
+                "access_token": "APP_USR-x",
+                "refresh_token": "TG-y",
+                "user_id": 777,
+                "expires_in": 15552000,
+                "live_mode": True,
+            },
+        )
         self.client.post(reverse("mp_conectar"))
         state = self.client.session["mp_oauth_state"]
         resp = self.client.get(reverse("mp_retorno"), {"code": "TG-abc", "state": state}, follow=True)
@@ -126,7 +145,9 @@ class OAuthTest(BaseMP):
     def test_mesma_conta_mp_nao_conecta_em_dois_negocios(self, post):
         org_b, _, _ = criar_org("B")
         conectar(org_b, user_id="777")
-        post.return_value = resposta(200, {"access_token": "a", "refresh_token": "b", "user_id": 777, "expires_in": 100})
+        post.return_value = resposta(
+            200, {"access_token": "a", "refresh_token": "b", "user_id": 777, "expires_in": 100}
+        )
         self.client.post(reverse("mp_conectar"))
         state = self.client.session["mp_oauth_state"]
         resp = self.client.get(reverse("mp_retorno"), {"code": "c", "state": state}, follow=True)
@@ -185,7 +206,7 @@ class CriarPixTest(BaseMP):
 
     @patch("apps.financeiro.gateways.mercadopago.requests.post")
     def test_gerar_pix_pendentes_so_para_quem_conectou(self, post):
-        org_b, _, m_b = criar_org("B")
+        org_b, _, _ = criar_org("B")
         gerar_cobrancas(date(2026, 12, 5))
         conectar(self.org)
         post.return_value = resposta(201, pagamento_mp())
@@ -214,7 +235,9 @@ class AssinaturaTest(TestCase):
         self.assertTrue(mp.assinatura_valida(assinar("123", "req-1"), "req-1", "123", "segredo-webhook"))
 
     def test_assinatura_com_segredo_errado(self):
-        self.assertFalse(mp.assinatura_valida(assinar("123", "req-1", segredo="outro"), "req-1", "123", "segredo-webhook"))
+        self.assertFalse(
+            mp.assinatura_valida(assinar("123", "req-1", segredo="outro"), "req-1", "123", "segredo-webhook")
+        )
 
     def test_assinatura_de_outro_pagamento(self):
         self.assertFalse(mp.assinatura_valida(assinar("123", "req-1"), "req-1", "999", "segredo-webhook"))
@@ -237,7 +260,8 @@ class ComPixMP(BaseMP):
         corpo = {"id": notif_id, "type": tipo, "action": "payment.updated", "data": {"id": data_id}}
         return self.client.post(
             f"{reverse('webhook_mercadopago')}?data.id={data_id}&type={tipo}",
-            data=json.dumps(corpo), content_type="application/json",
+            data=json.dumps(corpo),
+            content_type="application/json",
             HTTP_X_SIGNATURE=assinatura if assinatura is not None else assinar(data_id, "req-1"),
             HTTP_X_REQUEST_ID="req-1",
         )
@@ -246,9 +270,14 @@ class ComPixMP(BaseMP):
 class WebhookTest(ComPixMP):
     @patch("apps.financeiro.gateways.mercadopago.requests.get")
     def test_pagamento_aprovado_da_baixa(self, get):
-        get.return_value = resposta(200, pagamento_mp(
-            status="approved", ref=f"cobranca:{self.cobranca.pk}", aprovado_em="2026-12-12T10:30:00.000-03:00",
-        ))
+        get.return_value = resposta(
+            200,
+            pagamento_mp(
+                status="approved",
+                ref=f"cobranca:{self.cobranca.pk}",
+                aprovado_em="2026-12-12T10:30:00.000-03:00",
+            ),
+        )
         resp = self.notificar()
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer APP_USR-da-escolinha")

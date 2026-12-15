@@ -63,8 +63,11 @@ class LimiteDeLoginTest(TestCase):
 
 
 PRODUCAO = dict(
-    CHAVE_CRIPTOGRAFIA=CHAVE_OK, URL_PUBLICA="https://m.exemplo.com", ADMIN_URL="painel-x/",
-    MERCADOPAGO_CLIENT_ID="1", MERCADOPAGO_WEBHOOK_SECRET="s",
+    CHAVE_CRIPTOGRAFIA=CHAVE_OK,
+    URL_PUBLICA="https://m.exemplo.com",
+    ADMIN_URL="painel-x/",
+    MERCADOPAGO_CLIENT_ID="1",
+    MERCADOPAGO_WEBHOOK_SECRET="s",
     MAILERS={"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend"}},
     DEFAULT_FROM_EMAIL="Mensalize <nao-responda@m.exemplo.com>",
 )

@@ -19,15 +19,19 @@ VENCIMENTO = date(2026, 12, 10)  # cobrança de dezembro criada por criar_org
 
 
 def em(dia, hora=10):
-    return timezone.make_aware(datetime(dia.year, dia.month, dia.day, hora))
+    return datetime(dia.year, dia.month, dia.day, hora, tzinfo=timezone.get_current_timezone())
 
 
 def dia(delta):
     return VENCIMENTO + timedelta(days=delta)
 
 
-@override_settings(URL_PUBLICA="https://m.exemplo.com", LEMBRETES_HORA_INICIO=8, LEMBRETES_HORA_FIM=20,
-                   DEFAULT_FROM_EMAIL="Mensalize <nao-responda@m.exemplo.com>")
+@override_settings(
+    URL_PUBLICA="https://m.exemplo.com",
+    LEMBRETES_HORA_INICIO=8,
+    LEMBRETES_HORA_FIM=20,
+    DEFAULT_FROM_EMAIL="Mensalize <nao-responda@m.exemplo.com>",
+)
 class LembretesTest(TestCase):
     def setUp(self):
         self.org, self.user, self.m = criar_org("Escolinha")
@@ -43,7 +47,17 @@ class LembretesTest(TestCase):
         self.c = Cobranca.objects.get()
 
     def test_janelas(self):
-        esperado = {-4: None, -3: "antes", -1: "antes", 0: "no_dia", 1: None, 2: None, 3: "atraso", 10: "atraso", 11: None}
+        esperado = {
+            -4: None,
+            -3: "antes",
+            -1: "antes",
+            0: "no_dia",
+            1: None,
+            2: None,
+            3: "atraso",
+            10: "atraso",
+            11: None,
+        }
         for delta, tipo in esperado.items():
             self.assertEqual(tipo_do_dia(VENCIMENTO, dia(delta)), tipo, delta)
 
@@ -75,8 +89,9 @@ class LembretesTest(TestCase):
         for delta in range(-5, 15):
             for hora in (9, 14):
                 enviar_lembretes(em(dia(delta), hora))
-        self.assertEqual([e.subject.split(" ", 4)[-1] for e in mail.outbox],
-                         ["vence em 3 dias", "vence hoje", "em atraso"])
+        self.assertEqual(
+            [e.subject.split(" ", 4)[-1] for e in mail.outbox], ["vence em 3 dias", "vence hoje", "em atraso"]
+        )
         self.assertEqual(Notificacao.objects.filter(enviado_em__isnull=False).count(), 3)
 
     def test_tarefa_parada_ainda_manda_o_atraso(self):

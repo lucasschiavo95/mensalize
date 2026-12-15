@@ -19,59 +19,87 @@ def verificar_producao(app_configs, **kwargs):
 
     chave = settings.CHAVE_CRIPTOGRAFIA
     if not chave:
-        erros.append(Error(
-            "CHAVE_CRIPTOGRAFIA não está definida.",
-            hint="Sem ela, os tokens do Mercado Pago são criptografados com uma chave derivada "
-                 "do SECRET_KEY, e trocar o SECRET_KEY torna todos ilegíveis. Gere uma com: " + GERAR_CHAVE,
-            id="mensalize.E001",
-        ))
+        erros.append(
+            Error(
+                "CHAVE_CRIPTOGRAFIA não está definida.",
+                hint="Sem ela, os tokens do Mercado Pago são criptografados com uma chave derivada "
+                "do SECRET_KEY, e trocar o SECRET_KEY torna todos ilegíveis. Gere uma com: " + GERAR_CHAVE,
+                id="mensalize.E001",
+            )
+        )
     else:
         try:
             Fernet(chave.encode())
         except ValueError:
-            erros.append(Error("CHAVE_CRIPTOGRAFIA não é uma chave Fernet válida.",
-                               hint="Gere uma com: " + GERAR_CHAVE, id="mensalize.E002"))
+            erros.append(
+                Error(
+                    "CHAVE_CRIPTOGRAFIA não é uma chave Fernet válida.",
+                    hint="Gere uma com: " + GERAR_CHAVE,
+                    id="mensalize.E002",
+                )
+            )
 
     url = settings.URL_PUBLICA
     if not url:
-        erros.append(Error("URL_PUBLICA não está definida.",
-                           hint="Ela vai nos links de pagamento dos lembretes por e-mail e no retorno e "
-                                "webhook do Mercado Pago. Ex.: https://mensalize.com.br",
-                           id="mensalize.E005"))
+        erros.append(
+            Error(
+                "URL_PUBLICA não está definida.",
+                hint="Ela vai nos links de pagamento dos lembretes por e-mail e no retorno e "
+                "webhook do Mercado Pago. Ex.: https://mensalize.com.br",
+                id="mensalize.E005",
+            )
+        )
     elif not url.startswith("https://"):
-        erros.append(Error(f"URL_PUBLICA ({url}) não usa HTTPS.",
-                           hint="Os links de pagamento e o webhook precisam de HTTPS.", id="mensalize.E003"))
+        erros.append(
+            Error(
+                f"URL_PUBLICA ({url}) não usa HTTPS.",
+                hint="Os links de pagamento e o webhook precisam de HTTPS.",
+                id="mensalize.E003",
+            )
+        )
 
-    if settings.MERCADOPAGO_CLIENT_ID:
-        if not settings.MERCADOPAGO_WEBHOOK_SECRET:
-            erros.append(Error(
+    if settings.MERCADOPAGO_CLIENT_ID and not settings.MERCADOPAGO_WEBHOOK_SECRET:
+        erros.append(
+            Error(
                 "MERCADOPAGO_WEBHOOK_SECRET não está definido.",
                 hint="Sem ele, todo aviso de pagamento é recusado e nenhum Pix é baixado sozinho. "
-                     "Copie a assinatura secreta em Suas integrações > Webhooks.",
+                "Copie a assinatura secreta em Suas integrações > Webhooks.",
                 id="mensalize.E004",
-            ))
+            )
+        )
 
     if settings.STATIC_COMPRIMIDO and not (Path(settings.STATIC_ROOT) / "staticfiles.json").exists():
-        erros.append(Error(
-            "STATIC_COMPRIMIDO está ligado, mas o collectstatic não foi rodado.",
-            hint="Sem o manifesto, toda página dá erro 500. Rode: python manage.py collectstatic --noinput",
-            id="mensalize.E006",
-        ))
+        erros.append(
+            Error(
+                "STATIC_COMPRIMIDO está ligado, mas o collectstatic não foi rodado.",
+                hint="Sem o manifesto, toda página dá erro 500. Rode: python manage.py collectstatic --noinput",
+                id="mensalize.E006",
+            )
+        )
 
     if settings.MAILERS["default"]["BACKEND"].rsplit(".", 2)[-2] in ("console", "locmem", "dummy", "filebased"):
-        erros.append(Error(
-            "Nenhum servidor de e-mail configurado: a recuperação de senha não chega a ninguém.",
-            hint="Defina EMAIL_URL, ex.: smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587",
-            id="mensalize.E007",
-        ))
+        erros.append(
+            Error(
+                "Nenhum servidor de e-mail configurado: a recuperação de senha não chega a ninguém.",
+                hint="Defina EMAIL_URL, ex.: smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587",
+                id="mensalize.E007",
+            )
+        )
     if settings.DEFAULT_FROM_EMAIL.rstrip(">").endswith("@localhost"):
-        erros.append(Error(
-            "EMAIL_REMETENTE não está definido.",
-            hint='Use um endereço do seu domínio, ex.: "Mensalize <nao-responda@seudominio.com.br>"',
-            id="mensalize.E008",
-        ))
+        erros.append(
+            Error(
+                "EMAIL_REMETENTE não está definido.",
+                hint='Use um endereço do seu domínio, ex.: "Mensalize <nao-responda@seudominio.com.br>"',
+                id="mensalize.E008",
+            )
+        )
 
     if settings.ADMIN_URL == "admin/":
-        erros.append(Info("O admin está no endereço padrão /admin/.",
-                          hint="Defina ADMIN_URL com um caminho difícil de adivinhar.", id="mensalize.I001"))
+        erros.append(
+            Info(
+                "O admin está no endereço padrão /admin/.",
+                hint="Defina ADMIN_URL com um caminho difícil de adivinhar.",
+                id="mensalize.I001",
+            )
+        )
     return erros

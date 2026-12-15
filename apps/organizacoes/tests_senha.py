@@ -27,7 +27,9 @@ class RecuperarSenhaTest(TestCase):
         return self.client.post(resp.url, {"new_password1": senha, "new_password2": senha})
 
     def entra(self, senha, client=None):
-        return (client or self.client).post(reverse("login"), {"username": "rita", "password": senha}).status_code == 302
+        return (client or self.client).post(
+            reverse("login"), {"username": "rita", "password": senha}
+        ).status_code == 302
 
     def test_fluxo_completo(self):
         resp = self.pedir()
@@ -76,7 +78,7 @@ class RecuperarSenhaTest(TestCase):
         self.pedir()
         link = self.link()
         # o gerador de tokens usa a hora local sem fuso (datetime.now())
-        agora = datetime.now()
+        agora = datetime.now()  # noqa: DTZ005
         with patch.object(default_token_generator, "_now", return_value=agora + timedelta(minutes=50)):
             self.assertContains(self.client.get(link, follow=True), "Salvar senha")
         self.client = Client()
@@ -127,18 +129,28 @@ class AlterarSenhaTest(TestCase):
         self.client.force_login(self.user)
 
     def test_altera_e_continua_conectado(self):
-        resp = self.client.post(reverse("password_change"), {
-            "old_password": "Senha-antiga-123", "new_password1": "Senha-nova-456", "new_password2": "Senha-nova-456",
-        })
+        resp = self.client.post(
+            reverse("password_change"),
+            {
+                "old_password": "Senha-antiga-123",
+                "new_password1": "Senha-nova-456",
+                "new_password2": "Senha-nova-456",
+            },
+        )
         self.assertRedirects(resp, reverse("password_change_done"))
         self.assertEqual(self.client.get(reverse("password_change")).status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("Senha-nova-456"))
 
     def test_exige_a_senha_atual(self):
-        resp = self.client.post(reverse("password_change"), {
-            "old_password": "errada", "new_password1": "Senha-nova-456", "new_password2": "Senha-nova-456",
-        })
+        resp = self.client.post(
+            reverse("password_change"),
+            {
+                "old_password": "errada",
+                "new_password1": "Senha-nova-456",
+                "new_password2": "Senha-nova-456",
+            },
+        )
         self.assertEqual(resp.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("Senha-antiga-123"))

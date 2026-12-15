@@ -1,0 +1,5 @@
+# Dependências só de desenvolvimento: pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Versão exata: todo mundo (e o CI) formata o código do mesmo jeito
+ruff==0.17.7

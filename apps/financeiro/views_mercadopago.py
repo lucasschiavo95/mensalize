@@ -1,3 +1,4 @@
+import contextlib
 import json
 import logging
 import secrets
@@ -35,15 +36,22 @@ def configuracoes(request):
     org = request.organizacao
     conta = ContaMercadoPago.objects.filter(organizacao=org).first()
     sem_email = (
-        Aluno.objects.da(org).filter(ativo=True, matriculas__status=Matricula.Status.ATIVA)
-        .filter(email="", responsavel_email="").distinct().count()
+        Aluno.objects.da(org)
+        .filter(ativo=True, matriculas__status=Matricula.Status.ATIVA)
+        .filter(email="", responsavel_email="")
+        .distinct()
+        .count()
     )
-    return render(request, "financeiro/configuracoes.html", {
-        "conta": conta,
-        "mp_configurado": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET),
-        "email_do_dono": org.email_do_dono,
-        "alunos_sem_email": sem_email,
-    })
+    return render(
+        request,
+        "financeiro/configuracoes.html",
+        {
+            "conta": conta,
+            "mp_configurado": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET),
+            "email_do_dono": org.email_do_dono,
+            "alunos_sem_email": sem_email,
+        },
+    )
 
 
 @require_POST
@@ -92,7 +100,9 @@ def mp_retorno(request):
         messages.error(request, "Esta conta do Mercado Pago já está conectada a outro negócio no Mensalize.")
         return redirect("configuracoes")
 
-    conta = ContaMercadoPago.objects.filter(organizacao=request.organizacao).first() or ContaMercadoPago(organizacao=request.organizacao)
+    conta = ContaMercadoPago.objects.filter(organizacao=request.organizacao).first() or ContaMercadoPago(
+        organizacao=request.organizacao
+    )
     mp.aplicar_token(conta, dados)
     try:
         conta.save()
@@ -141,8 +151,7 @@ def webhook_mercadopago(request):
         defaults={"gateway": "mercadopago", "payload": payload},
     )
     if criado:
-        try:
+        # Se falhar, o erro fica gravado no evento; dá para reprocessar pelo admin
+        with contextlib.suppress(GatewayErro):
             services.enfileirar(tasks.processar_webhook_mercadopago, evento.pk)
-        except GatewayErro:
-            pass  # o erro fica gravado no evento; dá para reprocessar pelo admin
     return HttpResponse("ok")

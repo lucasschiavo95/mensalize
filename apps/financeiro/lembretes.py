@@ -55,7 +55,12 @@ def montar_email(cobranca: Cobranca, tipo: str, hoje: date, url_publica: str, te
     dias = (cobranca.vencimento - hoje).days
     resposta = org.email_do_dono
     contexto = {
-        "c": cobranca, "aluno": aluno, "org": org, "tipo": tipo, "dias": dias, "tem_pix": tem_pix,
+        "c": cobranca,
+        "aluno": aluno,
+        "org": org,
+        "tipo": tipo,
+        "dias": dias,
+        "tem_pix": tem_pix,
         "pode_responder": bool(resposta),
         "link": url_publica + reverse("pagar", args=[cobranca.token_publico]),
     }
@@ -101,7 +106,10 @@ def enviar_lembretes(agora=None) -> int:
 def _enviar(cobranca, tipo, hoje, url_publica, tem_pix) -> bool:
     with transaction.atomic():
         notificacao, _ = Notificacao.objects.select_for_update().get_or_create(
-            cobranca=cobranca, canal="email", tipo=tipo, defaults={"organizacao": cobranca.organizacao},
+            cobranca=cobranca,
+            canal="email",
+            tipo=tipo,
+            defaults={"organizacao": cobranca.organizacao},
         )
         if notificacao.enviado_em or notificacao.tentativas >= MAX_TENTATIVAS:
             return False

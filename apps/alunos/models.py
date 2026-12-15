@@ -56,9 +56,7 @@ class Matricula(DaOrganizacao):
     aluno = models.ForeignKey(Aluno, on_delete=models.PROTECT, related_name="matriculas")
     plano = models.ForeignKey(Plano, on_delete=models.PROTECT, related_name="matriculas")
     # 1 a 28 evita o problema de meses sem dia 29/30/31
-    dia_vencimento = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(28)]
-    )
+    dia_vencimento = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(28)])
     desconto_centavos = models.PositiveIntegerField(default=0)
     inicio = models.DateField()
     fim = models.DateField(null=True, blank=True)
@@ -90,10 +88,7 @@ class Matricula(DaOrganizacao):
         hoje = timezone.localdate()
         if self.cobrar_a_partir_de is None:
             self.cobrar_a_partir_de = max(self.inicio, hoje)
-        elif (
-            getattr(self, "_status_original", self.status) != self.Status.ATIVA
-            and self.status == self.Status.ATIVA
-        ):
+        elif getattr(self, "_status_original", self.status) != self.Status.ATIVA and self.status == self.Status.ATIVA:
             self.cobrar_a_partir_de = max(self.inicio, hoje)
             if "update_fields" in kwargs and kwargs["update_fields"] is not None:
                 kwargs["update_fields"] = {*kwargs["update_fields"], "cobrar_a_partir_de"}

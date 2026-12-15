@@ -106,7 +106,9 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> None:
     with transaction.atomic():
         atual = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
         if atual.status != Cobranca.Status.PENDENTE:
-            raise BaixaInvalida(f"A cobrança está {atual.get_status_display().lower()}; só dá para dar baixa em pendente.")
+            raise BaixaInvalida(
+                f"A cobrança está {atual.get_status_display().lower()}; só dá para dar baixa em pendente."
+            )
         _marcar_paga(cobranca, forma)
 
 
@@ -152,6 +154,7 @@ def cancelar_cobranca(cobranca: Cobranca) -> None:
 
 # ------------------------------------------------------------------ Pix (gateway)
 
+
 def gateway_da_organizacao(organizacao):
     conta = ContaMercadoPago.objects.filter(organizacao=organizacao).first()
     return MercadoPagoGateway(conta) if conta else None
@@ -166,9 +169,7 @@ def criar_pix(cobranca_id: int) -> Cobranca:
     """
     with transaction.atomic():
         cobranca = (
-            Cobranca.objects.select_for_update()
-            .select_related("matricula__aluno", "organizacao")
-            .get(pk=cobranca_id)
+            Cobranca.objects.select_for_update().select_related("matricula__aluno", "organizacao").get(pk=cobranca_id)
         )
         if cobranca.status != Cobranca.Status.PENDENTE or cobranca.pix_valido:
             return cobranca
@@ -203,6 +204,7 @@ def gerar_pix_pendentes() -> int:
 
 # ---------------------------------------------------------------------- Webhooks
 
+
 def processar_evento_webhook(evento_id: int) -> None:
     """Processa uma notificação de pagamento do Mercado Pago.
 
@@ -214,7 +216,9 @@ def processar_evento_webhook(evento_id: int) -> None:
         return
     try:
         payment_id = str((evento.payload.get("data") or {}).get("id", ""))
-        cobranca = Cobranca.objects.select_related("organizacao").filter(gateway_id=payment_id).first() if payment_id else None
+        cobranca = (
+            Cobranca.objects.select_related("organizacao").filter(gateway_id=payment_id).first() if payment_id else None
+        )
         if cobranca is None:
             evento.erro = "Pagamento não corresponde a nenhuma cobrança."
         else:

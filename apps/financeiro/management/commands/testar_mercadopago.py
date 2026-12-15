@@ -36,8 +36,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--organizacao", help="slug de um negócio já conectado ao Mercado Pago")
-        parser.add_argument("--email-pagador", default="comprador-teste@exemplo.com",
-                            help="e-mail do pagador (use o do comprador de teste, se quiser)")
+        parser.add_argument(
+            "--email-pagador",
+            default="comprador-teste@exemplo.com",
+            help="e-mail do pagador (use o do comprador de teste, se quiser)",
+        )
         parser.add_argument("--valor", type=int, default=1000, help="valor em centavos (padrão: 1000 = R$ 10,00)")
 
     def handle(self, *args, **opts):
@@ -64,8 +67,12 @@ class Command(BaseCommand):
             if not token:
                 raise CommandError("Informe --organizacao ou defina MERCADOPAGO_TOKEN_TESTE.")
             org = Organizacao.objects.create(nome="Teste Mercado Pago", slug=f"teste-mp-{timezone.now():%H%M%S%f}")
-            conta = ContaMercadoPago(organizacao=org, mp_user_id=f"teste-{org.slug}",
-                                     expira_em=timezone.now() + timedelta(days=170), live_mode=False)
+            conta = ContaMercadoPago(
+                organizacao=org,
+                mp_user_id=f"teste-{org.slug}",
+                expira_em=timezone.now() + timedelta(days=170),
+                live_mode=False,
+            )
             conta.access_token = token
             conta.refresh_token = "sem-refresh"  # token avulso: não será renovado
             conta.save()
@@ -74,17 +81,23 @@ class Command(BaseCommand):
         plano = Plano.objects.create(organizacao=org, nome="Teste", valor_centavos=opts["valor"])
         aluno = Aluno.objects.create(organizacao=org, nome="Aluno Teste", responsavel_email=opts["email_pagador"])
         hoje = timezone.localdate()
-        matricula = Matricula.objects.create(organizacao=org, aluno=aluno, plano=plano,
-                                             dia_vencimento=min(hoje.day, 28), inicio=hoje)
-        cobranca = Cobranca.objects.create(organizacao=org, matricula=matricula, competencia=hoje.replace(day=1),
-                                           valor_centavos=opts["valor"], vencimento=hoje + timedelta(days=3))
+        matricula = Matricula.objects.create(
+            organizacao=org, aluno=aluno, plano=plano, dia_vencimento=min(hoje.day, 28), inicio=hoje
+        )
+        cobranca = Cobranca.objects.create(
+            organizacao=org,
+            matricula=matricula,
+            competencia=hoje.replace(day=1),
+            valor_centavos=opts["valor"],
+            vencimento=hoje + timedelta(days=3),
+        )
         self._ok(f"cobrança {cobranca.pk} de R$ {opts['valor'] / 100:.2f}")
 
         self._passo("1/3 Gerando o Pix no Mercado Pago (POST /v1/payments)")
         try:
             cobranca = criar_pix(cobranca.pk)
         except GatewayErro as e:
-            raise CommandError(f"Falhou: {e} (detalhes da resposta no log acima)")
+            raise CommandError(f"Falhou: {e} (detalhes da resposta no log acima)") from e
         self._ok(f"pagamento {cobranca.gateway_id} criado")
         self._ok(f"código copia e cola: {cobranca.pix_copia_cola[:40]}…")
         self._ok(f"QR Code em imagem: {'sim' if cobranca.pix_qr_code_base64 else 'NÃO'}")
@@ -95,7 +108,10 @@ class Command(BaseCommand):
         self._ok(f"status no Mercado Pago: {situacao.status}")
         self._ok(f"referência: {situacao.referencia_externa}  (esperado: cobranca:{cobranca.pk})")
         self._ok(f"valor: {situacao.valor_centavos} centavos  (esperado: {cobranca.valor_centavos})")
-        if situacao.referencia_externa != f"cobranca:{cobranca.pk}" or situacao.valor_centavos != cobranca.valor_centavos:
+        if (
+            situacao.referencia_externa != f"cobranca:{cobranca.pk}"
+            or situacao.valor_centavos != cobranca.valor_centavos
+        ):
             raise CommandError("Referência ou valor não conferem.")
 
         self._passo("3/3 Processando um webhook deste pagamento (como se o Mercado Pago avisasse)")
@@ -109,6 +125,8 @@ class Command(BaseCommand):
         self._ok(f"evento processado; aviso: {evento.erro or 'nenhum'}")
         self._ok(f"cobrança no Mensalize: {cobranca.get_status_display()}")
         if situacao.status == "pending":
-            self.stdout.write("  (No ambiente de testes o Pix fica pendente: é o esperado. A baixa automática "
-                              "só acontece com um pagamento aprovado.)")
+            self.stdout.write(
+                "  (No ambiente de testes o Pix fica pendente: é o esperado. A baixa automática "
+                "só acontece com um pagamento aprovado.)"
+            )
         self.stdout.write(self.style.SUCCESS("\nIntegração respondeu como esperado."))

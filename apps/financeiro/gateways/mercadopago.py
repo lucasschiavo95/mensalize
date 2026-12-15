@@ -39,6 +39,7 @@ RENOVAR_ANTES = timedelta(days=30)
 
 # --------------------------------------------------------------------------- OAuth
 
+
 def url_autorizacao(state: str, redirect_uri: str) -> str:
     params = {
         "client_id": settings.MERCADOPAGO_CLIENT_ID,
@@ -89,6 +90,7 @@ def renovar_token(conta) -> None:
 
 # ------------------------------------------------------------------- Pagamentos
 
+
 class MercadoPagoGateway:
     def __init__(self, conta):
         self.conta = conta
@@ -120,7 +122,9 @@ class MercadoPagoGateway:
         chave = f"mensalize-{cobranca.pk}-{expira_em:%Y%m%d}"
         try:
             resp = requests.post(
-                f"{API}/v1/payments", json=corpo, timeout=TIMEOUT,
+                f"{API}/v1/payments",
+                json=corpo,
+                timeout=TIMEOUT,
                 headers=self._headers({"X-Idempotency-Key": chave}),
             )
         except requests.RequestException as e:
@@ -164,8 +168,10 @@ class MercadoPagoGateway:
         """Cancela um Pix pendente, para o QR Code antigo deixar de aceitar pagamento."""
         try:
             resp = requests.put(
-                f"{API}/v1/payments/{gateway_id}", json={"status": "cancelled"},
-                headers=self._headers(), timeout=TIMEOUT,
+                f"{API}/v1/payments/{gateway_id}",
+                json={"status": "cancelled"},
+                headers=self._headers(),
+                timeout=TIMEOUT,
             )
         except requests.RequestException as e:
             raise GatewayErro("Não foi possível falar com o Mercado Pago para cancelar o Pix.") from e
@@ -177,7 +183,9 @@ class MercadoPagoGateway:
             return
         if situacao.aprovado:
             raise GatewayErro("Este Pix já foi pago no Mercado Pago; não dá para cancelar a cobrança.")
-        logger.warning("Mercado Pago PUT /v1/payments/%s respondeu %s: %s", gateway_id, resp.status_code, resp.text[:500])
+        logger.warning(
+            "Mercado Pago PUT /v1/payments/%s respondeu %s: %s", gateway_id, resp.status_code, resp.text[:500]
+        )
         raise GatewayErro("O Mercado Pago não aceitou cancelar o Pix desta cobrança.")
 
     @staticmethod
@@ -190,6 +198,7 @@ class MercadoPagoGateway:
 
 
 # --------------------------------------------------------------------- Webhooks
+
 
 def assinatura_valida(x_signature: str, x_request_id: str, data_id: str, segredo: str) -> bool:
     """Valida o header x-signature (HMAC-SHA256), conforme a documentação do Mercado Pago.

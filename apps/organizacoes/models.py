@@ -22,8 +22,10 @@ class Organizacao(models.Model):
     def email_do_dono(self) -> str:
         """E-mail para onde vão as respostas dos lembretes."""
         membro = (
-            self.membros.select_related("usuario").exclude(usuario__email="")
-            .order_by(models.Case(models.When(papel="dono", then=0), default=1), "pk").first()
+            self.membros.select_related("usuario")
+            .exclude(usuario__email="")
+            .order_by(models.Case(models.When(papel="dono", then=0), default=1), "pk")
+            .first()
         )
         return membro.usuario.email if membro else ""
 
