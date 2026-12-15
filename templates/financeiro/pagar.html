@@ -8,11 +8,23 @@
   <p class="text-sm text-gray-600">Vencimento: {{ c.vencimento|date:"d/m/Y" }}</p>
   {% if c.status == "paga" %}
     <p class="mt-6 text-green-700 font-semibold">Pagamento confirmado. Obrigado!</p>
+  {% elif c.status == "cancelada" %}
+    <p class="mt-6 text-gray-500">Esta cobrança foi cancelada.</p>
   {% elif c.pix_copia_cola %}
-    <textarea readonly class="w-full border border-gray-300 rounded-lg p-2 mt-6 text-xs" rows="4">{{ c.pix_copia_cola }}</textarea>
-    <p class="text-xs text-gray-500 mt-1">Copie o código acima e pague no app do seu banco.</p>
+    {% if c.pix_qr_code_base64 %}
+      <img src="data:image/png;base64,{{ c.pix_qr_code_base64 }}" alt="QR Code Pix" class="mx-auto mt-6 w-56 h-56">
+    {% endif %}
+    <textarea id="pix" readonly class="w-full border border-gray-300 rounded-lg p-2 mt-4 text-xs" rows="3">{{ c.pix_copia_cola }}</textarea>
+    <button type="button" id="copiar" class="w-full bg-black text-white rounded-lg py-2 mt-2"
+            onclick="navigator.clipboard.writeText(document.getElementById('pix').value).then(() => this.textContent = 'Código copiado!')">
+      Copiar código Pix
+    </button>
+    <p class="text-xs text-gray-500 mt-2">Abra o app do seu banco, escolha Pix &gt; Copia e cola (ou leia o QR Code).
+      {% if c.pix_expira_em %}Válido até {{ c.pix_expira_em|date:"d/m/Y" }}.{% endif %}</p>
+    <p class="text-xs text-gray-400 mt-1">A confirmação aparece aqui depois do pagamento. Recarregue a página.</p>
   {% else %}
-    <p class="mt-6 text-sm text-gray-500">O código Pix aparece aqui quando a integração com o gateway estiver ativa.</p>
+    <p class="mt-6 text-sm text-gray-500">{{ erro_pix|default:"O código Pix ainda não está disponível." }}</p>
+    <p class="text-xs text-gray-400 mt-1">Se precisar, fale com {{ c.organizacao.nome }}.</p>
   {% endif %}
 </div>
 {% endblock %}

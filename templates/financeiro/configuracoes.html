@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Configurações</h1>
+<section class="bg-white rounded-xl shadow-sm p-5 max-w-xl">
+  <h2 class="font-semibold">Recebimento por Pix (Mercado Pago)</h2>
+  {% if conta %}
+    <p class="text-sm text-green-700 mt-2">Conectado à conta do Mercado Pago nº {{ conta.mp_user_id }}{% if not conta.live_mode %} (modo de teste){% endif %}.</p>
+    <p class="text-sm text-gray-600 mt-1">As cobranças saem com QR Code Pix e são marcadas como pagas automaticamente. O dinheiro cai direto na sua conta do Mercado Pago.</p>
+    <form method="post" action="{% url 'mp_desconectar' %}" class="mt-4" onsubmit="return confirm('Desconectar o Mercado Pago? As novas cobranças sairão sem Pix.')">{% csrf_token %}
+      <button class="text-sm text-red-700 underline">Desconectar</button>
+    </form>
+  {% else %}
+    <p class="text-sm text-gray-600 mt-2">Conecte sua conta do Mercado Pago para gerar o Pix de cada mensalidade e dar baixa automática quando o pagamento cair. O dinheiro vai direto para a sua conta; o Mensalize não toca nele.</p>
+    {% if mp_configurado %}
+      <form method="post" action="{% url 'mp_conectar' %}" class="mt-4">{% csrf_token %}
+        <button class="bg-sky-500 hover:bg-sky-600 text-white rounded-lg px-4 py-2 text-sm font-medium">Conectar com Mercado Pago</button>
+      </form>
+    {% else %}
+      <p class="text-sm text-amber-700 mt-4">As credenciais do Mercado Pago ainda não foram configuradas no servidor (veja o README).</p>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

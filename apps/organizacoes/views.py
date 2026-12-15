@@ -5,7 +5,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
 
-from apps.financeiro.models import Cobranca
+from apps.financeiro.models import Cobranca, ContaMercadoPago
 
 from .decorators import requer_organizacao
 from .forms import CadastroForm, OnboardingForm
@@ -65,5 +65,10 @@ def dashboard(request):
     return render(
         request,
         "organizacoes/dashboard.html",
-        {"resumo": resumo, "vencidas": vencidas[:10], "proximas": proximas},
+        {
+            "resumo": resumo,
+            "vencidas": vencidas[:10],
+            "proximas": proximas,
+            "tem_mercadopago": ContaMercadoPago.objects.filter(organizacao=request.organizacao).exists(),
+        },
     )

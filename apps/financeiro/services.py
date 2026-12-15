@@ -1,4 +1,4 @@
-import calendar
+import logging
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -7,7 +7,18 @@ from django.utils import timezone
 
 from apps.alunos.models import Matricula
 
-from .models import Cobranca
+from .gateways.base import GatewayErro
+from .gateways.mercadopago import MercadoPagoGateway, renovar_token
+from .models import Cobranca, ContaMercadoPago, EventoWebhook
+
+logger = logging.getLogger(__name__)
+
+
+def enfileirar(task, *args):
+    """Envia a task ao Celery, ou roda na hora se CELERY_TASK_ALWAYS_EAGER=True (sem Redis)."""
+    if settings.CELERY_TASK_ALWAYS_EAGER:
+        return task(*args)
+    return task.delay(*args)
 
 
 def proximo_vencimento(dia: int, hoje: date) -> date:
@@ -56,3 +67,123 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> None:
     cobranca.forma_pagamento = forma
     cobranca.pago_em = timezone.now()
     cobranca.save(update_fields=["status", "forma_pagamento", "pago_em"])
+
+
+# ------------------------------------------------------------------ Pix (gateway)
+
+def gateway_da_organizacao(organizacao):
+    conta = ContaMercadoPago.objects.filter(organizacao=organizacao).first()
+    return MercadoPagoGateway(conta) if conta else None
+
+
+def criar_pix(cobranca_id: int) -> Cobranca:
+    """Gera o Pix da cobrança no gateway, se ainda não houver um válido.
+
+    Trava a linha da cobrança para que duas chamadas ao mesmo tempo (a task e a
+    página de pagamento, por exemplo) não criem dois pagamentos.
+    Levanta GatewayErro se não der para gerar.
+    """
+    with transaction.atomic():
+        cobranca = (
+            Cobranca.objects.select_for_update()
+            .select_related("matricula__aluno", "organizacao")
+            .get(pk=cobranca_id)
+        )
+        if cobranca.status != Cobranca.Status.PENDENTE or cobranca.pix_valido:
+            return cobranca
+        gateway = gateway_da_organizacao(cobranca.organizacao)
+        if gateway is None:
+            raise GatewayErro("O recebimento por Pix ainda não foi configurado.")
+        pix = gateway.criar_pix(cobranca)
+        cobranca.gateway_id = pix.gateway_id
+        cobranca.pix_copia_cola = pix.copia_cola
+        cobranca.pix_qr_code_base64 = pix.qr_code_base64
+        cobranca.pix_expira_em = pix.expira_em
+        cobranca.save(update_fields=["gateway_id", "pix_copia_cola", "pix_qr_code_base64", "pix_expira_em"])
+        return cobranca
+
+
+def gerar_pix_pendentes() -> int:
+    """Gera o Pix das cobranças pendentes de organizações com Mercado Pago conectado."""
+    ids = Cobranca.objects.filter(
+        status=Cobranca.Status.PENDENTE,
+        pix_copia_cola="",
+        organizacao__conta_mercadopago__isnull=False,
+    ).values_list("pk", flat=True)
+    geradas = 0
+    for pk in ids:
+        try:
+            criar_pix(pk)
+            geradas += 1
+        except GatewayErro as e:
+            logger.warning("Pix da cobrança %s não gerado: %s", pk, e)
+    return geradas
+
+
+# ---------------------------------------------------------------------- Webhooks
+
+def processar_evento_webhook(evento_id: int) -> None:
+    """Processa uma notificação de pagamento do Mercado Pago.
+
+    Nunca confia no corpo do webhook: consulta o pagamento na API, com o token
+    da organização dona da cobrança, e confere a referência e o valor.
+    """
+    evento = EventoWebhook.objects.get(pk=evento_id)
+    if evento.processado_em:
+        return
+    try:
+        payment_id = str((evento.payload.get("data") or {}).get("id", ""))
+        cobranca = Cobranca.objects.select_related("organizacao").filter(gateway_id=payment_id).first() if payment_id else None
+        if cobranca is None:
+            evento.erro = "Pagamento não corresponde a nenhuma cobrança."
+        else:
+            gateway = gateway_da_organizacao(cobranca.organizacao)
+            if gateway is None:
+                raise GatewayErro("Organização sem Mercado Pago conectado.")
+            situacao = gateway.consultar(payment_id)
+            evento.erro = _aplicar_situacao(cobranca, situacao)
+    except GatewayErro as e:
+        evento.erro = str(e)
+        evento.save(update_fields=["erro"])
+        raise  # deixa o Celery registrar a falha; o evento fica sem processado_em
+    evento.processado_em = timezone.now()
+    evento.save(update_fields=["processado_em", "erro"])
+
+
+def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
+    """Atualiza a cobrança conforme o status no gateway. Devolve um aviso, se houver."""
+    if situacao.referencia_externa != f"cobranca:{cobranca.pk}":
+        return f"Referência {situacao.referencia_externa!r} não confere com a cobrança {cobranca.pk}."
+    with transaction.atomic():
+        cobranca = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
+        if situacao.aprovado and cobranca.status == Cobranca.Status.PENDENTE:
+            if situacao.valor_centavos != cobranca.valor_centavos:
+                return f"Valor pago ({situacao.valor_centavos}) diferente do cobrado ({cobranca.valor_centavos})."
+            cobranca.status = Cobranca.Status.PAGA
+            cobranca.forma_pagamento = Cobranca.FormaPagamento.PIX
+            cobranca.pago_em = situacao.pago_em or timezone.now()
+            cobranca.save(update_fields=["status", "forma_pagamento", "pago_em"])
+        elif situacao.estornado and cobranca.status == Cobranca.Status.PAGA and cobranca.forma_pagamento == Cobranca.FormaPagamento.PIX:
+            cobranca.status = Cobranca.Status.PENDENTE
+            cobranca.pago_em = None
+            cobranca.forma_pagamento = ""
+            cobranca.limpar_pix()
+            cobranca.save()
+            return f"Pagamento {situacao.status}: cobrança voltou para pendente."
+        elif situacao.cancelado and cobranca.status == Cobranca.Status.PENDENTE:
+            # Pix expirado/cancelado: libera para gerar um novo
+            cobranca.limpar_pix()
+            cobranca.save(update_fields=["gateway_id", "pix_copia_cola", "pix_qr_code_base64", "pix_expira_em"])
+    return ""
+
+
+def renovar_tokens_vencendo() -> int:
+    limite = timezone.now() + timedelta(days=30)
+    renovados = 0
+    for conta in ContaMercadoPago.objects.filter(expira_em__lt=limite):
+        try:
+            renovar_token(conta)
+            renovados += 1
+        except GatewayErro as e:
+            logger.error("Não foi possível renovar o token do Mercado Pago de %s: %s", conta.organizacao, e)
+    return renovados

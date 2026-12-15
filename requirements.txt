@@ -4,3 +4,5 @@ django-htmx>=1.21
 celery[redis]>=5.4
 psycopg[binary]>=3.2
 gunicorn>=23
+requests>=2.32
+cryptography>=44

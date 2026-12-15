@@ -10,6 +10,7 @@ class Aluno(DaOrganizacao):
     email = models.EmailField(blank=True)
     responsavel_nome = models.CharField("responsável financeiro", max_length=150, blank=True)
     responsavel_telefone = models.CharField("telefone do responsável", max_length=20, blank=True)
+    responsavel_email = models.EmailField("e-mail do responsável", blank=True)
     ativo = models.BooleanField(default=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
@@ -23,6 +24,14 @@ class Aluno(DaOrganizacao):
     @property
     def telefone_cobranca(self):
         return self.responsavel_telefone or self.telefone
+
+    @property
+    def email_cobranca(self):
+        return self.responsavel_email or self.email
+
+    @property
+    def nome_pagador(self):
+        return self.responsavel_nome or self.nome
 
 
 class Plano(DaOrganizacao):

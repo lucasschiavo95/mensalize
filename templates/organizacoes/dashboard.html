@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% load dinheiro %}
 {% block content %}
+{% if not tem_mercadopago %}
+<a href="{% url 'configuracoes' %}" class="block mb-6 rounded-xl bg-sky-50 text-sky-900 px-4 py-3 text-sm">
+  <strong>Receba por Pix automaticamente:</strong> conecte sua conta do Mercado Pago. As cobranças passam a sair com QR Code e a baixa é automática. →
+</a>
+{% endif %}
 <h1 class="text-2xl font-semibold mb-4">Resumo do mês</h1>
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
   <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">Recebido</p><p class="text-2xl font-semibold">{{ resumo.recebido|reais }}</p></div>

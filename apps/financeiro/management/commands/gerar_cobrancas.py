@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from apps.financeiro.services import gerar_cobrancas
+from apps.financeiro.services import gerar_cobrancas, gerar_pix_pendentes
 
 
 class Command(BaseCommand):
@@ -8,4 +8,5 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         criadas = gerar_cobrancas()
-        self.stdout.write(self.style.SUCCESS(f"{criadas} cobrança(s) criada(s)."))
+        pix = gerar_pix_pendentes()
+        self.stdout.write(self.style.SUCCESS(f"{criadas} cobrança(s) criada(s), {pix} Pix gerado(s)."))

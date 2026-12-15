@@ -7,8 +7,9 @@ from django.views.decorators.http import require_POST
 
 from apps.organizacoes.decorators import requer_organizacao
 
+from .gateways.base import GatewayErro
 from .models import Cobranca
-from .services import dar_baixa_manual
+from .services import criar_pix, dar_baixa_manual
 from .templatetags.dinheiro import reais
 
 
@@ -38,7 +39,14 @@ def cobranca_baixa(request, pk):
 def pagar(request, token):
     """Página pública que o aluno/responsável abre para pagar."""
     cobranca = get_object_or_404(Cobranca.objects.select_related("matricula__aluno", "organizacao"), token_publico=token)
-    return render(request, "financeiro/pagar.html", {"c": cobranca})
+    erro_pix = ""
+    if cobranca.status == Cobranca.Status.PENDENTE and not cobranca.pix_valido:
+        # Gera (ou regenera, se expirou) o Pix na hora em que a pessoa abre a página
+        try:
+            cobranca = criar_pix(cobranca.pk)
+        except GatewayErro as e:
+            erro_pix = str(e)
+    return render(request, "financeiro/pagar.html", {"c": cobranca, "erro_pix": erro_pix})
 
 
 def _link_whatsapp(request, c):

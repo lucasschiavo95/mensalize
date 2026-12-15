@@ -4,6 +4,7 @@ from django.urls import path
 
 from apps.alunos import views as alunos
 from apps.financeiro import views as financeiro
+from apps.financeiro import views_mercadopago as mp
 from apps.organizacoes import views as org
 
 urlpatterns = [
@@ -21,4 +22,9 @@ urlpatterns = [
     path("cobrancas/", financeiro.cobrancas_lista, name="cobrancas_lista"),
     path("cobrancas/<int:pk>/baixa/", financeiro.cobranca_baixa, name="cobranca_baixa"),
     path("pagar/<str:token>/", financeiro.pagar, name="pagar"),
+    path("configuracoes/", mp.configuracoes, name="configuracoes"),
+    path("integracoes/mercadopago/conectar/", mp.mp_conectar, name="mp_conectar"),
+    path("integracoes/mercadopago/retorno/", mp.mp_retorno, name="mp_retorno"),
+    path("integracoes/mercadopago/desconectar/", mp.mp_desconectar, name="mp_desconectar"),
+    path("webhooks/mercadopago/", mp.webhook_mercadopago, name="webhook_mercadopago"),
 ]

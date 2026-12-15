@@ -70,6 +70,48 @@ Ver os logs do Celery:
 
     docker compose logs -f worker beat
 
+## Mercado Pago (Pix)
+
+Cada negócio conecta a **própria** conta do Mercado Pago em *Configurações*
+(botão "Conectar com Mercado Pago", via OAuth). O dinheiro cai direto na conta
+dele; o Mensalize só guarda o token, criptografado, para gerar o Pix e
+consultar os pagamentos.
+
+Como funciona:
+
+- a tarefa diária gera as cobranças e o Pix de cada uma (`gerar_cobrancas` faz o mesmo à mão);
+- se o Pix não existir ou tiver expirado, a página de pagamento gera um na hora;
+- o Mercado Pago avisa o pagamento pelo webhook; o sistema **consulta o pagamento na API**
+  (não confia no aviso), confere referência e valor, e dá baixa;
+- estorno volta a cobrança para pendente; Pix cancelado ou expirado libera um novo;
+- o token do cliente vale 180 dias e é renovado automaticamente.
+
+### Configurar (uma vez, como dono do Mensalize)
+
+1. Crie uma aplicação em https://www.mercadopago.com.br/developers/panel/app
+   (produto: pagamentos online / Checkout API).
+2. Em **URLs de redirecionamento**, cadastre
+   `https://SEU-DOMINIO/integracoes/mercadopago/retorno/`.
+3. Em **Webhooks**, cadastre `https://SEU-DOMINIO/webhooks/mercadopago/`,
+   marque o evento **Pagamentos** e copie a **assinatura secreta**.
+4. Preencha no `.env`: `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`,
+   `MERCADOPAGO_WEBHOOK_SECRET`, `URL_PUBLICA` e `CHAVE_CRIPTOGRAFIA`.
+
+O Mercado Pago só aceita endereços **HTTPS públicos**. Para testar no seu
+computador, use um túnel e coloque a URL dele em `URL_PUBLICA`:
+
+    ngrok http 8000          # ou: cloudflared tunnel --url http://localhost:8000
+
+Para testes sem dinheiro de verdade, crie **usuários de teste** no painel
+(um vendedor e um comprador): conecte o vendedor no Mensalize e pague o Pix
+com o comprador.
+
+O aluno (ou o responsável) precisa ter **e-mail** cadastrado: o Mercado Pago
+exige o e-mail do pagador para gerar o Pix.
+
+**Importante:** guarde a `CHAVE_CRIPTOGRAFIA`. Se ela mudar, os tokens salvos
+deixam de abrir e cada negócio precisa conectar o Mercado Pago de novo.
+
 ## VS Code
 
 A pasta `.vscode` já vem configurada:
@@ -93,7 +135,8 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 
 - `apps/organizacoes` – tenant (Organizacao, Membro), middleware que define `request.organizacao`, cadastro, onboarding e dashboard
 - `apps/alunos` – Aluno, Plano, Matricula
-- `apps/financeiro` – Cobranca, EventoWebhook, Notificacao, geração de cobranças (`services.py`) e tasks do Celery
+- `apps/financeiro` – Cobranca, ContaMercadoPago, EventoWebhook, Notificacao, geração de cobranças e de Pix (`services.py`) e tasks do Celery
+- `apps/financeiro/gateways` – interface comum (`base.py`) e integração com o Mercado Pago (`mercadopago.py`)
 
 ## Decisões
 
@@ -102,10 +145,15 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - **Vencimento entre os dias 1 e 28**, garantido por constraint no banco.
 - **Geração idempotente:** `UNIQUE(matricula, competencia)` impede cobrança duplicada.
 - **Webhooks idempotentes:** `EventoWebhook.gateway_event_id` é único.
+- **Webhook não é fonte de verdade:** o pagamento é sempre consultado na API do gateway, com referência e valor conferidos.
+- **Tokens de clientes criptografados** no banco (Fernet).
+- **Gateway atrás de uma interface:** adicionar outro (ex.: Asaas) não muda o resto do sistema.
 
 ## Próximos passos
 
-- [ ] Integração com o gateway (Asaas) em sandbox: criar cobrança Pix e receber webhook
+- [x] Integração com o Mercado Pago: Pix por cobrança, baixa automática via webhook
+- [ ] Testar a integração com usuários de teste do Mercado Pago (exige túnel HTTPS)
+- [ ] Pix Automático (quando o Mercado Pago liberar na API)
 - [ ] Lembretes por e-mail (D-3, D0, D+3) com Celery
 - [ ] Tailwind compilado (em vez do CDN) para produção
 - [ ] Editar e encerrar matrícula

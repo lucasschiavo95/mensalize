@@ -6,7 +6,8 @@ from .models import Aluno, Matricula, Plano
 class AlunoForm(forms.ModelForm):
     class Meta:
         model = Aluno
-        fields = ["nome", "telefone", "email", "responsavel_nome", "responsavel_telefone", "ativo"]
+        fields = ["nome", "telefone", "email", "responsavel_nome", "responsavel_telefone", "responsavel_email", "ativo"]
+        help_texts = {"responsavel_email": "Usado no Pix. Se vazio, usa o e-mail do aluno."}
 
 
 class PlanoForm(forms.ModelForm):

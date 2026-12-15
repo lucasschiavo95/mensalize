@@ -1,0 +1,127 @@
+import json
+import logging
+import secrets
+
+from django.conf import settings
+from django.contrib import messages
+from django.db import IntegrityError
+from django.http import HttpResponse, HttpResponseBadRequest
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from apps.organizacoes.decorators import requer_organizacao
+
+from . import services, tasks
+from .gateways import mercadopago as mp
+from .gateways.base import GatewayErro
+from .models import ContaMercadoPago, EventoWebhook
+
+logger = logging.getLogger(__name__)
+SESSAO_STATE = "mp_oauth_state"
+
+
+def _redirect_uri(request):
+    caminho = reverse("mp_retorno")
+    if settings.URL_PUBLICA:
+        return settings.URL_PUBLICA + caminho
+    return request.build_absolute_uri(caminho)
+
+
+@requer_organizacao
+def configuracoes(request):
+    conta = ContaMercadoPago.objects.filter(organizacao=request.organizacao).first()
+    return render(request, "financeiro/configuracoes.html", {
+        "conta": conta,
+        "mp_configurado": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET),
+    })
+
+
+@require_POST
+@requer_organizacao
+def mp_conectar(request):
+    if not (settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET):
+        messages.error(request, "As credenciais do Mercado Pago não estão configuradas no servidor.")
+        return redirect("configuracoes")
+    # "state" aleatório guardado na sessão: impede que alguém conecte a conta dele na sua organização
+    state = secrets.token_urlsafe(24)
+    request.session[SESSAO_STATE] = state
+    return redirect(mp.url_autorizacao(state, _redirect_uri(request)))
+
+
+@requer_organizacao
+def mp_retorno(request):
+    state_esperado = request.session.pop(SESSAO_STATE, None)
+    if not state_esperado or not secrets.compare_digest(state_esperado, request.GET.get("state", "")):
+        messages.error(request, "A autorização expirou ou é inválida. Tente conectar de novo.")
+        return redirect("configuracoes")
+    code = request.GET.get("code")
+    if not code:
+        messages.error(request, "A conexão com o Mercado Pago foi cancelada.")
+        return redirect("configuracoes")
+    try:
+        dados = mp.trocar_codigo(code, _redirect_uri(request))
+    except GatewayErro as e:
+        messages.error(request, str(e))
+        return redirect("configuracoes")
+
+    outra = ContaMercadoPago.objects.filter(mp_user_id=str(dados["user_id"])).exclude(organizacao=request.organizacao)
+    if outra.exists():
+        messages.error(request, "Esta conta do Mercado Pago já está conectada a outro negócio no Mensalize.")
+        return redirect("configuracoes")
+
+    conta = ContaMercadoPago.objects.filter(organizacao=request.organizacao).first() or ContaMercadoPago(organizacao=request.organizacao)
+    mp.aplicar_token(conta, dados)
+    try:
+        conta.save()
+    except IntegrityError:
+        messages.error(request, "Esta conta do Mercado Pago já está conectada a outro negócio no Mensalize.")
+        return redirect("configuracoes")
+    messages.success(request, "Mercado Pago conectado! As próximas cobranças já saem com Pix.")
+    return redirect("configuracoes")
+
+
+@require_POST
+@requer_organizacao
+def mp_desconectar(request):
+    ContaMercadoPago.objects.filter(organizacao=request.organizacao).delete()
+    messages.success(request, "Mercado Pago desconectado.")
+    return redirect("configuracoes")
+
+
+@csrf_exempt
+@require_POST
+def webhook_mercadopago(request):
+    """Recebe notificações do Mercado Pago. Só valida, grava e enfileira: responde rápido."""
+    try:
+        payload = json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        return HttpResponseBadRequest("JSON inválido")
+
+    data_id = request.GET.get("data.id") or str((payload.get("data") or {}).get("id", ""))
+    segredo = settings.MERCADOPAGO_WEBHOOK_SECRET
+    if segredo:
+        if not mp.assinatura_valida(
+            request.headers.get("x-signature", ""), request.headers.get("x-request-id", ""), data_id, segredo
+        ):
+            return HttpResponse("assinatura inválida", status=401)
+    elif not settings.DEBUG:
+        logger.error("Webhook do Mercado Pago recusado: MERCADOPAGO_WEBHOOK_SECRET não configurado.")
+        return HttpResponse("webhook não configurado", status=503)
+
+    tipo = payload.get("type") or request.GET.get("type")
+    if tipo != "payment" or not data_id:
+        return HttpResponse("ignorado")  # outros tipos de notificação não interessam
+
+    evento_id = str(payload.get("id") or f"{data_id}:{request.headers.get('x-request-id', '')}")
+    evento, criado = EventoWebhook.objects.get_or_create(
+        gateway_event_id=f"mp:{evento_id}",
+        defaults={"gateway": "mercadopago", "payload": payload},
+    )
+    if criado:
+        try:
+            services.enfileirar(tasks.processar_webhook_mercadopago, evento.pk)
+        except GatewayErro:
+            pass  # o erro fica gravado no evento; dá para reprocessar pelo admin
+    return HttpResponse("ok")

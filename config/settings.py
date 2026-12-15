@@ -90,7 +90,25 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.financeiro.tasks.gerar_cobrancas_do_dia",
         "schedule": 60 * 60,  # de hora em hora; a task é idempotente
     },
+    "renovar-tokens-mercadopago": {
+        "task": "apps.financeiro.tasks.renovar_tokens_mercadopago",
+        "schedule": 60 * 60 * 24,
+    },
 }
 
 # Quantos dias antes do vencimento a cobrança é gerada
 DIAS_ANTECEDENCIA_COBRANCA = env.int("DIAS_ANTECEDENCIA_COBRANCA", default=7)
+
+# Endereço público do sistema (HTTPS), usado no retorno do OAuth e nos webhooks.
+# Em desenvolvimento, use um túnel (ngrok, cloudflared) apontando para a porta 8000.
+URL_PUBLICA = env("URL_PUBLICA", default="").rstrip("/")
+
+# Chave usada para criptografar os tokens dos clientes no banco.
+# Gere com: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Sem ela, deriva uma chave do SECRET_KEY (aceitável só em desenvolvimento).
+CHAVE_CRIPTOGRAFIA = env("CHAVE_CRIPTOGRAFIA", default="")
+
+# Mercado Pago: credenciais da SUA aplicação (painel de desenvolvedores do Mercado Pago)
+MERCADOPAGO_CLIENT_ID = env("MERCADOPAGO_CLIENT_ID", default="")
+MERCADOPAGO_CLIENT_SECRET = env("MERCADOPAGO_CLIENT_SECRET", default="")
+MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")

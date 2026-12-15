@@ -3,7 +3,9 @@ import secrets
 from django.db import models
 
 from apps.alunos.models import Matricula
-from apps.organizacoes.models import DaOrganizacao
+from apps.organizacoes.models import DaOrganizacao, Organizacao
+
+from .cripto import criptografar, descriptografar
 
 
 def gerar_token():
@@ -30,6 +32,8 @@ class Cobranca(DaOrganizacao):
     # Gateway de pagamento (preenchido na integração)
     gateway_id = models.CharField(max_length=100, blank=True, db_index=True)
     pix_copia_cola = models.TextField(blank=True)
+    pix_qr_code_base64 = models.TextField(blank=True)
+    pix_expira_em = models.DateTimeField(null=True, blank=True)
 
     token_publico = models.CharField(max_length=32, unique=True, default=gerar_token)
     pago_em = models.DateTimeField(null=True, blank=True)
@@ -53,10 +57,62 @@ class Cobranca(DaOrganizacao):
 
         return self.status == self.Status.PENDENTE and self.vencimento < timezone.localdate()
 
+    @property
+    def pix_valido(self):
+        from django.utils import timezone
+
+        return bool(self.pix_copia_cola) and (self.pix_expira_em is None or self.pix_expira_em > timezone.now())
+
+    def limpar_pix(self):
+        self.gateway_id = ""
+        self.pix_copia_cola = ""
+        self.pix_qr_code_base64 = ""
+        self.pix_expira_em = None
+
+
+class ContaMercadoPago(models.Model):
+    """Conta do Mercado Pago de uma organização, conectada via OAuth.
+
+    Os tokens dão acesso à conta do cliente: ficam criptografados no banco.
+    """
+
+    organizacao = models.OneToOneField(Organizacao, on_delete=models.CASCADE, related_name="conta_mercadopago")
+    mp_user_id = models.CharField("ID do usuário no Mercado Pago", max_length=40, unique=True)
+    access_token_cripto = models.TextField()
+    refresh_token_cripto = models.TextField()
+    expira_em = models.DateTimeField()
+    live_mode = models.BooleanField(default=True)
+    conectado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "conta do Mercado Pago"
+        verbose_name_plural = "contas do Mercado Pago"
+
+    def __str__(self):
+        return f"{self.organizacao} (MP {self.mp_user_id})"
+
+    @property
+    def access_token(self):
+        return descriptografar(self.access_token_cripto)
+
+    @access_token.setter
+    def access_token(self, valor):
+        self.access_token_cripto = criptografar(valor)
+
+    @property
+    def refresh_token(self):
+        return descriptografar(self.refresh_token_cripto)
+
+    @refresh_token.setter
+    def refresh_token(self, valor):
+        self.refresh_token_cripto = criptografar(valor)
+
 
 class EventoWebhook(models.Model):
     """Guarda cada webhook recebido. O id único torna o processamento idempotente."""
 
+    gateway = models.CharField(max_length=20, default="mercadopago")
     gateway_event_id = models.CharField(max_length=100, unique=True)
     payload = models.JSONField()
     recebido_em = models.DateTimeField(auto_now_add=True)
