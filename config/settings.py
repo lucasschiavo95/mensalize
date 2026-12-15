@@ -12,6 +12,33 @@ DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
+# Endereço do admin. Em produção, troque por algo difícil de adivinhar.
+ADMIN_URL = env("ADMIN_URL", default="admin/").strip("/") + "/"
+
+# ------------------------------------------------------------------ HTTPS
+# Em produção, ligue HTTPS=True. Fica desligado por padrão para o
+# desenvolvimento local (http://localhost) e os testes funcionarem.
+HTTPS = env.bool("HTTPS", default=False)
+if HTTPS:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Quase toda hospedagem (Render, Railway, Fly, Heroku, Nginx) termina o
+    # HTTPS num proxy e avisa o Django por este cabeçalho. Desligue
+    # (PROXY_HTTPS=False) só se o Gunicorn receber o HTTPS direto.
+    if env.bool("PROXY_HTTPS", default=True):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # HSTS: o navegador passa a recusar HTTP no domínio pelo tempo definido.
+    # Comece com 1 hora; depois de confirmar que tudo funciona em HTTPS,
+    # aumente para 31536000 (1 ano). Diminuir depois não desfaz nos navegadores.
+    SECURE_HSTS_SECONDS = env.int("HSTS_SEGUNDOS", default=3600)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool("HSTS_SUBDOMINIOS", default=False)
+
+# HSTS em subdomínios e "preload" são escolhas do dono do domínio, não
+# padrões seguros: podem quebrar outros subdomínios em HTTP, e o preload é
+# quase irreversível. Por isso esses dois avisos não barram a subida.
+SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -58,6 +85,18 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
+
+# Cache: usado no limite de tentativas de login. Em produção com mais de um
+# processo do Gunicorn, use o Redis (CACHE_URL=rediscache://redis:6379/1)
+# para o limite valer entre todos eles.
+# (vazio, como vem no .env.example, também significa memória do processo)
+CACHES = {"default": env.cache_url_config(env("CACHE_URL", default="") or "locmemcache://")}
+
+# Login: após este número de senhas erradas para o mesmo usuário, bloqueia
+# novas tentativas por LOGIN_BLOQUEIO_MINUTOS.
+AUTHENTICATION_BACKENDS = ["apps.organizacoes.seguranca.ModelBackendComLimite"]
+LOGIN_MAX_TENTATIVAS = env.int("LOGIN_MAX_TENTATIVAS", default=5)
+LOGIN_BLOQUEIO_MINUTOS = env.int("LOGIN_BLOQUEIO_MINUTOS", default=15)
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

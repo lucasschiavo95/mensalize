@@ -10,7 +10,8 @@ Django 5 + HTMX + Tailwind, PostgreSQL e Celery/Redis.
     docker compose exec web python manage.py migrate
     docker compose exec web python manage.py createsuperuser
 
-Acesse http://localhost:8000 (app) e http://localhost:8000/admin (painel interno).
+Acesse http://localhost:8000 (app) e http://localhost:8000/admin (painel interno;
+o endereço muda com `ADMIN_URL`).
 
 ## Rodando sem Docker (SQLite)
 
@@ -122,6 +123,48 @@ exige o e-mail do pagador para gerar o Pix.
 **Importante:** guarde a `CHAVE_CRIPTOGRAFIA`. Se ela mudar, os tokens salvos
 deixam de abrir e cada negócio precisa conectar o Mercado Pago de novo.
 
+## Produção (segurança)
+
+A imagem do `Dockerfile` roda `manage.py check --deploy --fail-level WARNING`
+antes de subir o Gunicorn: **com configuração insegura, o container não sobe** e
+mostra o que falta. Para conferir antes, rode o mesmo comando com as variáveis de
+produção.
+
+Variáveis obrigatórias:
+
+| Variável | Valor |
+|---|---|
+| `DEBUG` | `False` (o padrão) |
+| `SECRET_KEY` | longa e aleatória: `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
+| `CHAVE_CRIPTOGRAFIA` | chave Fernet (comando na seção do Mercado Pago). Guarde: sem ela os tokens não abrem |
+| `HTTPS` | `True`: redireciona para HTTPS, cookies só em HTTPS e HSTS |
+| `ALLOWED_HOSTS` | seu domínio, ex.: `mensalize.com.br` |
+| `CSRF_TRUSTED_ORIGINS` | `https://` + seu domínio |
+| `URL_PUBLICA` | `https://` + seu domínio |
+| `MERCADOPAGO_WEBHOOK_SECRET` | obrigatório se `MERCADOPAGO_CLIENT_ID` estiver definido |
+
+Recomendadas:
+
+- `ADMIN_URL`: tira o admin de `/admin/` (ex.: `painel-x7k2/`).
+- `CACHE_URL=rediscache://SEU-REDIS:6379/1`: o limite de login vale entre todos
+  os processos do Gunicorn. Sem isso, cada processo conta à parte.
+- `HSTS_SEGUNDOS`: começa em 3600 (1 hora). Depois de confirmar que tudo abre em
+  HTTPS, suba para `31536000` (1 ano). O navegador guarda esse prazo: diminuir
+  depois não desfaz para quem já acessou.
+- `PROXY_HTTPS=False` só se o Gunicorn receber o HTTPS direto, sem proxy na
+  frente (Render, Railway, Fly e Nginx usam proxy, então deixe como está).
+
+O que já vem ligado:
+
+- **Limite de login:** 5 senhas erradas para o mesmo usuário bloqueiam novas
+  tentativas por 15 minutos (`LOGIN_MAX_TENTATIVAS`, `LOGIN_BLOQUEIO_MINUTOS`).
+  Vale também para o login do admin.
+- **htmx com `integrity`:** o navegador recusa o arquivo se o CDN entregar outra coisa.
+  O Tailwind ainda vem do CDN sem essa proteção, até ser compilado (próximos passos).
+- **Container sem root**, e `.env` fora da imagem (`.dockerignore`).
+- Cabeçalhos do Django: `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`
+  (o link de pagamento não vaza para outros sites).
+
 ## VS Code
 
 A pasta `.vscode` já vem configurada:
@@ -163,6 +206,8 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - **Webhooks idempotentes:** `EventoWebhook.gateway_event_id` é único.
 - **Webhook não é fonte de verdade:** o pagamento é sempre consultado na API do gateway, com referência e valor conferidos.
 - **Tokens de clientes criptografados** no banco (Fernet).
+- **Produção recusa configuração insegura:** verificações próprias em `config/checks.py` somadas às do Django, rodadas antes de subir o container.
+- **Limite de login no backend de autenticação** (`apps/organizacoes/seguranca.py`), por usuário, não por IP: atrás de um proxy todo mundo chega com o mesmo IP, e bloquear por IP derrubaria o login de todos.
 - **Gateway atrás de uma interface:** adicionar outro (ex.: Asaas) não muda o resto do sistema.
 
 ## Próximos passos
@@ -171,6 +216,7 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - [ ] Testar a integração com usuários de teste do Mercado Pago (exige túnel HTTPS)
 - [ ] Pix Automático (quando o Mercado Pago liberar na API)
 - [ ] Lembretes por e-mail (D-3, D0, D+3) com Celery
+- [x] Configurações de segurança para produção
 - [ ] Tailwind compilado (em vez do CDN) para produção
 - [x] Histórico de cobranças na página do aluno
 - [x] Editar, pausar, reativar e encerrar matrícula; editar e desativar plano

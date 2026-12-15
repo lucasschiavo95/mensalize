@@ -4,6 +4,7 @@ x-app: &app
   environment:
     DATABASE_URL: postgres://postgres:postgres@db:5432/mensalidades
     REDIS_URL: redis://redis:6379/0
+    CACHE_URL: rediscache://redis:6379/1
   depends_on: [db, redis]
   volumes: [".:/app"]
 
@@ -17,7 +18,8 @@ services:
     command: celery -A config worker -l info
   beat:
     <<: *app
-    command: celery -A config beat -l info
+    # agenda em /tmp: o container roda sem root e pode não poder escrever na pasta do projeto
+    command: celery -A config beat -l info -s /tmp/celerybeat-schedule
   db:
     image: postgres:17
     environment:

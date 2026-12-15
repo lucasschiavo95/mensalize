@@ -1,0 +1,53 @@
+"""Limite de tentativas de login.
+
+Fica no backend de autenticação, então vale para qualquer tela que use
+authenticate(): o login do sistema e o do admin.
+"""
+
+import hashlib
+
+from django.conf import settings
+from django.contrib.auth.backends import ModelBackend
+from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
+
+
+def _chave(username: str) -> str:
+    # hash: o nome digitado pode ter qualquer caractere, e não vai cru para o cache
+    normalizado = (username or "").strip().lower()
+    return "login-falhas:" + hashlib.sha256(normalizado.encode()).hexdigest()
+
+
+def login_bloqueado(username: str) -> bool:
+    return cache.get(_chave(username), 0) >= settings.LOGIN_MAX_TENTATIVAS
+
+
+def registrar_falha(username: str) -> None:
+    chave = _chave(username)
+    # O prazo conta a partir da primeira falha e não é renovado a cada nova
+    cache.add(chave, 0, timeout=settings.LOGIN_BLOQUEIO_MINUTOS * 60)
+    try:
+        cache.incr(chave)
+    except ValueError:  # expirou entre o add e o incr
+        cache.set(chave, 1, timeout=settings.LOGIN_BLOQUEIO_MINUTOS * 60)
+
+
+def limpar_falhas(username: str) -> None:
+    cache.delete(_chave(username))
+
+
+class ModelBackendComLimite(ModelBackend):
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        if username is None:
+            username = kwargs.get("username")
+        if username is None or password is None:
+            return None
+        if login_bloqueado(username):
+            # PermissionDenied interrompe a autenticação (nenhum outro backend tenta)
+            raise PermissionDenied
+        usuario = super().authenticate(request, username=username, password=password, **kwargs)
+        if usuario is None:
+            registrar_falha(username)
+        else:
+            limpar_falhas(username)
+        return usuario

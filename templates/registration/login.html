@@ -2,6 +2,9 @@
 {% block content %}
 <div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm">
   <h1 class="text-xl font-semibold mb-4">Entrar</h1>
+  {% if bloqueado_minutos %}
+    <p class="text-sm bg-red-50 text-red-800 rounded-lg px-3 py-2 mb-4">Muitas tentativas com senha errada. Por segurança, este usuário está bloqueado por até {{ bloqueado_minutos }} minutos.</p>
+  {% endif %}
   <form method="post">{% csrf_token %}
     {{ form.as_div }}
     <button class="w-full bg-black text-white rounded-lg py-2">Entrar</button>

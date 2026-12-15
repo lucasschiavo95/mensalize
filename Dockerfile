@@ -4,4 +4,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-CMD ["gunicorn", "config.wsgi", "--bind", "0.0.0.0:8000"]
+# Roda sem root: se algo for explorado, não tem poder de root no container
+RUN useradd --create-home --uid 1000 app
+USER app
+# Antes de subir, recusa configuração insegura de produção (DEBUG ligado,
+# SECRET_KEY fraca, sem HTTPS, sem CHAVE_CRIPTOGRAFIA...). Veja o README.
+CMD ["sh", "-c", "python manage.py check --deploy --fail-level WARNING && exec gunicorn config.wsgi --bind 0.0.0.0:8000"]

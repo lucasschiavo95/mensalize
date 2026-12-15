@@ -1,4 +1,6 @@
+from django.conf import settings
 from django.contrib.auth import login
+from django.contrib.auth.views import LoginView
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
 from django.shortcuts import redirect, render
@@ -10,6 +12,20 @@ from apps.financeiro.models import Cobranca, ContaMercadoPago
 from .decorators import requer_organizacao
 from .forms import CadastroForm, OnboardingForm
 from .models import Membro, Organizacao
+from .seguranca import login_bloqueado
+
+
+class EntrarView(LoginView):
+    """Login com mensagem clara quando o usuário está bloqueado por tentativas."""
+
+    def post(self, request, *args, **kwargs):
+        if login_bloqueado(request.POST.get("username", "")):
+            contexto = self.get_context_data(
+                form=self.get_form_class()(request, initial={"username": request.POST.get("username", "")}),
+                bloqueado_minutos=settings.LOGIN_BLOQUEIO_MINUTOS,
+            )
+            return self.render_to_response(contexto, status=429)
+        return super().post(request, *args, **kwargs)
 
 
 def cadastro(request):

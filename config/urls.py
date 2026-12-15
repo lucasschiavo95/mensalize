@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
@@ -8,8 +9,8 @@ from apps.financeiro import views_mercadopago as mp
 from apps.organizacoes import views as org
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("entrar/", auth_views.LoginView.as_view(), name="login"),
+    path(settings.ADMIN_URL, admin.site.urls),
+    path("entrar/", org.EntrarView.as_view(), name="login"),
     path("sair/", auth_views.LogoutView.as_view(), name="logout"),
     path("cadastro/", org.cadastro, name="cadastro"),
     path("comecar/", org.onboarding, name="onboarding"),
