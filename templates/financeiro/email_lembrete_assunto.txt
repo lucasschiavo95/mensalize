@@ -1,0 +1,1 @@
+{% if tipo == "antes" %}Mensalidade de {{ aluno.nome }} vence {% if dias == 1 %}amanhã{% else %}em {{ dias }} dias{% endif %}{% elif tipo == "no_dia" %}Mensalidade de {{ aluno.nome }} vence hoje{% else %}Mensalidade de {{ aluno.nome }} em atraso{% endif %}

@@ -42,4 +42,9 @@ class ContaMercadoPagoAdmin(admin.ModelAdmin):
         return False
 
 
-admin.site.register(Notificacao)
+@admin.register(Notificacao)
+class NotificacaoAdmin(admin.ModelAdmin):
+    list_display = ["cobranca", "tipo", "destinatario", "enviado_em", "tentativas", "erro"]
+    list_filter = ["tipo", "canal"]
+    search_fields = ["destinatario", "cobranca__matricula__aluno__nome"]
+    readonly_fields = [f.name for f in Notificacao._meta.fields]

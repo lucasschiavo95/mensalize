@@ -54,6 +54,7 @@ def aluno_detalhe(request, pk):
         Cobranca.objects.da(request.organizacao)
         .filter(matricula__aluno=aluno)
         .select_related("matricula__aluno", "matricula__plano")
+        .prefetch_related("notificacoes")
         .order_by("-vencimento")
     )
     for c in cobrancas:

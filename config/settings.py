@@ -156,11 +156,19 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.financeiro.tasks.gerar_cobrancas_do_dia",
         "schedule": 60 * 60,  # de hora em hora; a task é idempotente
     },
+    "enviar-lembretes": {
+        "task": "apps.financeiro.tasks.enviar_lembretes",
+        "schedule": 60 * 60,  # de hora em hora; cada lembrete sai uma vez só
+    },
     "renovar-tokens-mercadopago": {
         "task": "apps.financeiro.tasks.renovar_tokens_mercadopago",
         "schedule": 60 * 60 * 24,
     },
 }
+
+# Lembretes por e-mail só saem neste horário (hora local, fim exclusivo)
+LEMBRETES_HORA_INICIO = env.int("LEMBRETES_HORA_INICIO", default=8)
+LEMBRETES_HORA_FIM = env.int("LEMBRETES_HORA_FIM", default=20)
 
 # Quantos dias antes do vencimento a cobrança é gerada
 DIAS_ANTECEDENCIA_COBRANCA = env.int("DIAS_ANTECEDENCIA_COBRANCA", default=7)

@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from apps.alunos.models import Aluno, Matricula
 from apps.organizacoes.decorators import requer_organizacao
 
 from . import services, tasks
@@ -31,11 +32,31 @@ def _redirect_uri(request):
 
 @requer_organizacao
 def configuracoes(request):
-    conta = ContaMercadoPago.objects.filter(organizacao=request.organizacao).first()
+    org = request.organizacao
+    conta = ContaMercadoPago.objects.filter(organizacao=org).first()
+    sem_email = (
+        Aluno.objects.da(org).filter(ativo=True, matriculas__status=Matricula.Status.ATIVA)
+        .filter(email="", responsavel_email="").distinct().count()
+    )
     return render(request, "financeiro/configuracoes.html", {
         "conta": conta,
         "mp_configurado": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET),
+        "email_do_dono": org.email_do_dono,
+        "alunos_sem_email": sem_email,
     })
+
+
+@require_POST
+@requer_organizacao
+def lembretes_alternar(request):
+    org = request.organizacao
+    org.lembretes_email = request.POST.get("ligar") == "1"
+    org.save(update_fields=["lembretes_email"])
+    if org.lembretes_email:
+        messages.success(request, "Lembretes por e-mail ligados. Os próximos saem no horário comercial.")
+    else:
+        messages.success(request, "Lembretes por e-mail desligados.")
+    return redirect("configuracoes")
 
 
 @require_POST

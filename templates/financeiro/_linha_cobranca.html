@@ -10,6 +10,7 @@
     {% endif %}
     <span class="block sm:hidden text-xs text-gray-500 mt-0.5">Vence {{ c.vencimento|date:"d/m" }}</span>
     <span class="block sm:hidden text-xs">{% include "financeiro/_status_cobranca.html" %}</span>
+    {% with ultimo=c.ultimo_lembrete_em %}{% if ultimo %}<span class="block text-xs text-gray-400 mt-0.5">Lembrete enviado {{ ultimo|date:"d/m" }}</span>{% endif %}{% endwith %}
     {% if erro %}<span class="block text-xs text-red-700 mt-1">{{ erro }}</span>{% endif %}
   </td>
   <td class="p-3 hidden sm:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>

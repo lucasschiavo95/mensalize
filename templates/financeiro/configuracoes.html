@@ -6,6 +6,31 @@
   <p class="text-sm text-gray-600 mt-2">Usuário <strong>{{ user.get_username }}</strong>{% if user.email %} · {{ user.email }}{% endif %}</p>
   <a href="{% url 'password_change' %}" class="inline-block mt-3 text-sm underline">Alterar senha</a>
 </section>
+<section class="bg-white rounded-xl shadow-sm p-5 max-w-xl mb-6">
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="font-semibold">Lembretes por e-mail</h2>
+    {% if request.organizacao.lembretes_email %}<span class="text-xs bg-green-50 text-green-800 rounded-full px-2 py-0.5">Ligados</span>
+    {% else %}<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">Desligados</span>{% endif %}
+  </div>
+  <p class="text-sm text-gray-600 mt-2">Quem paga recebe um e-mail 3 dias antes do vencimento, no dia e 3 dias depois, se a mensalidade ainda estiver em aberto. Os e-mails saem entre 8h e 20h, em nome de {{ request.organizacao.nome }}{% if conta %}, com o link do Pix{% endif %}.</p>
+  {% if email_do_dono %}
+    <p class="text-sm text-gray-600 mt-2">Se alguém responder, a resposta chega em <strong>{{ email_do_dono }}</strong>.</p>
+  {% else %}
+    <p class="text-sm text-amber-700 mt-2">Sua conta não tem e-mail cadastrado, então ninguém consegue responder aos lembretes.</p>
+  {% endif %}
+  {% if alunos_sem_email %}
+    <p class="text-sm text-amber-700 mt-2">{{ alunos_sem_email }} aluno{{ alunos_sem_email|pluralize }} com matrícula ativa sem e-mail não {{ alunos_sem_email|pluralize:"vai,vão" }} receber. <a class="underline" href="{% url 'alunos_lista' %}">Ver alunos</a></p>
+  {% endif %}
+  <form method="post" action="{% url 'lembretes_alternar' %}" class="mt-4">{% csrf_token %}
+    {% if request.organizacao.lembretes_email %}
+      <input type="hidden" name="ligar" value="0">
+      <button class="text-sm underline text-gray-700">Desligar lembretes</button>
+    {% else %}
+      <input type="hidden" name="ligar" value="1">
+      <button class="bg-black text-white rounded-lg px-4 py-2 text-sm">Ligar lembretes</button>
+    {% endif %}
+  </form>
+</section>
 <section class="bg-white rounded-xl shadow-sm p-5 max-w-xl">
   <h2 class="font-semibold">Recebimento por Pix (Mercado Pago)</h2>
   {% if conta %}

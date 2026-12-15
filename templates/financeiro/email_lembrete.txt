@@ -1,0 +1,20 @@
+{% load dinheiro %}{% autoescape off %}Olá{% if aluno.nome_pagador %}, {{ aluno.nome_pagador }}{% endif %}!
+
+{% if tipo == "antes" %}Passando para lembrar que a mensalidade de {{ aluno.nome }} vence {% if dias == 1 %}amanhã{% else %}em {{ dias }} dias{% endif %}.{% elif tipo == "no_dia" %}A mensalidade de {{ aluno.nome }} vence hoje.{% else %}A mensalidade de {{ aluno.nome }} venceu em {{ c.vencimento|date:"d/m" }} e ainda está em aberto.{% endif %}
+
+{{ c.matricula.plano }} · {{ c.competencia|date:"m/Y" }}
+Valor: {{ c.valor_centavos|reais }}
+Vencimento: {{ c.vencimento|date:"d/m/Y" }}
+{% if tem_pix %}
+Para pagar por Pix, abra:
+{{ link }}
+{% elif pode_responder %}
+Para combinar o pagamento, é só responder este e-mail.
+{% else %}
+Para combinar o pagamento, fale com {{ org.nome }}.
+{% endif %}
+Se já pagou, desconsidere esta mensagem.{% if tem_pix and pode_responder %}
+Dúvidas? Responda este e-mail que ele chega a {{ org.nome }}.{% endif %}
+
+{{ org.nome }}
+{% endautoescape %}

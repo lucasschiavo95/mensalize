@@ -33,7 +33,12 @@ def verificar_producao(app_configs, **kwargs):
                                hint="Gere uma com: " + GERAR_CHAVE, id="mensalize.E002"))
 
     url = settings.URL_PUBLICA
-    if url and not url.startswith("https://"):
+    if not url:
+        erros.append(Error("URL_PUBLICA não está definida.",
+                           hint="Ela vai nos links de pagamento dos lembretes por e-mail e no retorno e "
+                                "webhook do Mercado Pago. Ex.: https://mensalize.com.br",
+                           id="mensalize.E005"))
+    elif not url.startswith("https://"):
         erros.append(Error(f"URL_PUBLICA ({url}) não usa HTTPS.",
                            hint="Os links de pagamento e o webhook precisam de HTTPS.", id="mensalize.E003"))
 
@@ -45,10 +50,6 @@ def verificar_producao(app_configs, **kwargs):
                      "Copie a assinatura secreta em Suas integrações > Webhooks.",
                 id="mensalize.E004",
             ))
-        if not url:
-            erros.append(Error("URL_PUBLICA não está definida, mas o Mercado Pago está configurado.",
-                               hint="Ela é usada no retorno da conexão e no endereço do webhook.",
-                               id="mensalize.E005"))
 
     if settings.STATIC_COMPRIMIDO and not (Path(settings.STATIC_ROOT) / "staticfiles.json").exists():
         erros.append(Error(

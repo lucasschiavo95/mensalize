@@ -1,6 +1,6 @@
 from celery import shared_task
 
-from . import services
+from . import lembretes, services
 
 
 @shared_task
@@ -18,3 +18,8 @@ def processar_webhook_mercadopago(evento_id):
 @shared_task
 def renovar_tokens_mercadopago():
     return services.renovar_tokens_vencendo()
+
+
+@shared_task
+def enviar_lembretes():
+    return lembretes.enviar_lembretes()

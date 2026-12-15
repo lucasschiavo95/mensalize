@@ -40,9 +40,10 @@ Os comandos abaixo são do PowerShell, dentro da pasta do projeto.
 Se o PowerShell bloquear o `Activate.ps1`, rode uma vez:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
-Sem Celery, gere as cobranças manualmente:
+Sem Celery, gere as cobranças e envie os lembretes manualmente:
 
     python manage.py gerar_cobrancas
+    python manage.py enviar_lembretes
 
 ### Opção 2 – tudo no Docker Desktop
 
@@ -197,6 +198,27 @@ Proteções: a tela responde igual exista ou não a conta (não serve para desco
 quem é cliente), no máximo 3 pedidos por e-mail por hora, e trocar a senha
 desconecta as outras sessões e libera o bloqueio de login.
 
+## Lembretes por e-mail
+
+Cada negócio liga em **Configurações > Lembretes por e-mail** (vem desligado).
+Quem paga (o e-mail do responsável ou, sem ele, o do aluno) recebe:
+
+- 3 dias antes do vencimento (ou na véspera, se a cobrança foi criada depois);
+- no dia do vencimento;
+- 3 dias depois, se ainda estiver em aberto (até 10 dias de atraso: ligar o
+  recurso não manda e-mail de cobranças antigas).
+
+Só para cobranças pendentes, entre 8h e 20h (`LEMBRETES_HORA_INICIO` e
+`LEMBRETES_HORA_FIM`). O e-mail sai como "Nome do negócio via Mensalize", com o
+link do Pix se o Mercado Pago estiver conectado, e as respostas vão para o e-mail
+do dono. Cada lembrete sai uma vez só; se o servidor de e-mail falhar, tenta de
+novo na hora seguinte, até 3 vezes. O histórico fica no admin (Notificações) e a
+linha da cobrança mostra quando saiu o último.
+
+O Celery roda o envio de hora em hora. Sem Celery (Windows, opção 1), rode
+`python manage.py enviar_lembretes`. Em desenvolvimento, os e-mails aparecem no
+terminal.
+
 ## CSS (Tailwind)
 
 O CSS é compilado com o Tailwind 4 (sem Node) e o resultado, `static/css/app.css`,
@@ -222,13 +244,14 @@ no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 ## Comandos úteis
 
     python manage.py gerar_cobrancas      # gera cobranças e Pix sem depender do Celery
+    python manage.py enviar_lembretes     # envia os lembretes por e-mail devidos agora
     python manage.py testar_mercadopago   # testa a integração contra a API real (veja "Mercado Pago")
 
 ## Estrutura
 
 - `apps/organizacoes` – tenant (Organizacao, Membro), middleware que define `request.organizacao`, cadastro, onboarding e dashboard
 - `apps/alunos` – Aluno, Plano, Matricula
-- `apps/financeiro` – Cobranca, ContaMercadoPago, EventoWebhook, Notificacao, geração de cobranças e de Pix (`services.py`) e tasks do Celery
+- `apps/financeiro` – Cobranca, ContaMercadoPago, EventoWebhook, Notificacao, geração de cobranças e de Pix (`services.py`), lembretes por e-mail (`lembretes.py`) e tasks do Celery
 - `apps/financeiro/gateways` – interface comum (`base.py`) e integração com o Mercado Pago (`mercadopago.py`)
 - `assets/tailwind.css` – fonte do CSS; `static/css/app.css` é gerado a partir dela por `scripts/tailwind.py`
 - `config/checks.py` – verificações de produção (`manage.py check --deploy`)
@@ -247,6 +270,7 @@ no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 - **Webhooks idempotentes:** `EventoWebhook.gateway_event_id` é único.
 - **Webhook não é fonte de verdade:** o pagamento é sempre consultado na API do gateway, com referência e valor conferidos.
 - **Tokens de clientes criptografados** no banco (Fernet).
+- **Lembretes com janela, não dia exato:** se a tarefa ficar parada, o lembrete ainda sai depois; a tabela `Notificacao` (única por cobrança e tipo) garante que nunca sai duas vezes.
 - **CSS compilado no repositório:** quem clona não precisa de Node nem de compilar; o `scripts/tailwind.py check` (bom para o CI) pega o CSS esquecido sem recompilar.
 - **Produção recusa configuração insegura:** verificações próprias em `config/checks.py` somadas às do Django, rodadas antes de subir o container.
 - **Limite de login no backend de autenticação** (`apps/organizacoes/seguranca.py`), por usuário, não por IP: atrás de um proxy todo mundo chega com o mesmo IP, e bloquear por IP derrubaria o login de todos.
@@ -257,7 +281,7 @@ no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 - [x] Integração com o Mercado Pago: Pix por cobrança, baixa automática via webhook
 - [ ] Testar a integração com usuários de teste do Mercado Pago (exige túnel HTTPS)
 - [ ] Pix Automático (quando o Mercado Pago liberar na API)
-- [ ] Lembretes por e-mail (D-3, D0, D+3) com Celery
+- [x] Lembretes por e-mail (D-3, D0, D+3) com Celery
 - [x] Configurações de segurança para produção
 - [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Recuperar e alterar senha

@@ -16,7 +16,11 @@ from .templatetags.dinheiro import reais
 
 @requer_organizacao
 def cobrancas_lista(request):
-    cobrancas = Cobranca.objects.da(request.organizacao).select_related("matricula__aluno", "matricula__plano")
+    cobrancas = (
+        Cobranca.objects.da(request.organizacao)
+        .select_related("matricula__aluno", "matricula__plano")
+        .prefetch_related("notificacoes")
+    )
     status = request.GET.get("status", "")
     hoje = timezone.localdate()
     if status == "vencidas":

@@ -88,11 +88,12 @@ class VerificacoesDeProducaoTest(TestCase):
     def test_mercado_pago_sem_segredo_do_webhook(self):
         self.assertEqual(self.ids(MERCADOPAGO_WEBHOOK_SECRET=""), ["mensalize.E004"])
 
-    def test_mercado_pago_sem_url_publica(self):
-        self.assertEqual(self.ids(URL_PUBLICA=""), ["mensalize.E005"])
+    def test_sem_url_publica(self):
+        # exigida mesmo sem Mercado Pago: vai nos links dos lembretes
+        self.assertEqual(self.ids(URL_PUBLICA="", MERCADOPAGO_CLIENT_ID=""), ["mensalize.E005"])
 
     def test_sem_mercado_pago_nao_exige_webhook(self):
-        self.assertEqual(self.ids(MERCADOPAGO_CLIENT_ID="", MERCADOPAGO_WEBHOOK_SECRET="", URL_PUBLICA=""), [])
+        self.assertEqual(self.ids(MERCADOPAGO_CLIENT_ID="", MERCADOPAGO_WEBHOOK_SECRET=""), [])
 
     def test_estaticos_comprimidos_sem_collectstatic(self):
         with self.settings(STATIC_ROOT="/caminho/que/nao/existe"):

@@ -1,6 +1,7 @@
 import secrets
 
 from django.db import models
+from django.utils import timezone
 
 from apps.alunos.models import Matricula
 from apps.organizacoes.models import DaOrganizacao, Organizacao
@@ -66,6 +67,12 @@ class Cobranca(DaOrganizacao):
 
         return bool(self.pix_copia_cola) and (self.pix_expira_em is None or self.pix_expira_em > timezone.now())
 
+    @property
+    def ultimo_lembrete_em(self):
+        """Data do último lembrete enviado. Usa o prefetch de notificacoes, se houver."""
+        datas = [n.enviado_em for n in self.notificacoes.all() if n.enviado_em]
+        return max(datas) if datas else None
+
     def limpar_pix(self):
         self.gateway_id = ""
         self.pix_copia_cola = ""
@@ -127,6 +134,8 @@ class EventoWebhook(models.Model):
 
 
 class Notificacao(DaOrganizacao):
+    """Lembrete de uma cobrança. Uma linha por (cobrança, canal, tipo): nunca envia duas vezes."""
+
     class Tipo(models.TextChoices):
         ANTES = "antes", "Antes do vencimento"
         NO_DIA = "no_dia", "No dia"
@@ -135,9 +144,19 @@ class Notificacao(DaOrganizacao):
     cobranca = models.ForeignKey(Cobranca, on_delete=models.CASCADE, related_name="notificacoes")
     canal = models.CharField(max_length=20, default="email")
     tipo = models.CharField(max_length=10, choices=Tipo.choices)
-    enviado_em = models.DateTimeField(auto_now_add=True)
+    destinatario = models.CharField(max_length=254, blank=True)
+    criada_em = models.DateTimeField(default=timezone.now, editable=False)
+    # vazio enquanto não foi enviada (ex.: o servidor de e-mail falhou)
+    enviado_em = models.DateTimeField(null=True, blank=True)
+    tentativas = models.PositiveSmallIntegerField(default=0)
+    erro = models.TextField(blank=True)
 
     class Meta:
+        verbose_name = "notificação"
+        verbose_name_plural = "notificações"
         constraints = [
             models.UniqueConstraint(fields=["cobranca", "canal", "tipo"], name="notificacao_unica"),
         ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.cobranca}"
