@@ -1,25 +1,72 @@
 {% extends "base.html" %}
 {% load dinheiro %}
 {% block content %}
-<div class="flex items-center justify-between mb-4">
-  <h1 class="text-2xl font-semibold">{{ aluno.nome }}</h1>
+<div class="flex items-center justify-between mb-1">
+  <h1 class="text-2xl font-semibold">{{ aluno.nome }}{% if not aluno.ativo %} <span class="align-middle text-xs font-normal bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}</h1>
   <a href="{% url 'aluno_editar' aluno.pk %}" class="text-sm underline">Editar</a>
 </div>
-<p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|default:"Sem telefone" }} · {{ aluno.email|default:"Sem e-mail" }}</p>
-<div class="grid md:grid-cols-2 gap-6">
+<p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
+
+<div class="grid grid-cols-3 gap-3 mb-6 text-sm">
+  <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Em aberto</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.em_aberto|reais }}</p></div>
+  <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Atrasado</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap {% if resumo.atrasado %}text-red-700{% endif %}">{{ resumo.atrasado|reais }}</p></div>
+  <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Já pago</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.pago|reais }}</p></div>
+</div>
+
+<div class="grid md:grid-cols-2 gap-6 mb-8">
   <section>
     <h2 class="font-semibold mb-2">Matrículas</h2>
     <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
-      {% for m in matriculas %}<li class="p-3 text-sm flex justify-between"><span>{{ m.plano }} · dia {{ m.dia_vencimento }}</span><span>{{ m.valor_mensal_centavos|reais }} · {{ m.get_status_display }}</span></li>
+      {% for m in matriculas %}
+      <li class="p-3 text-sm">
+        <div class="flex justify-between gap-3">
+          <span class="font-medium">{{ m.plano }}</span>
+          <span class="whitespace-nowrap">{{ m.valor_mensal_centavos|reais }}</span>
+        </div>
+        <div class="flex flex-wrap justify-between gap-2 mt-1 text-gray-500">
+          <span>
+            Vence dia {{ m.dia_vencimento }} · desde {{ m.inicio|date:"d/m/Y" }}{% if m.fim %} até {{ m.fim|date:"d/m/Y" }}{% endif %} ·
+            <span class="{% if m.status == 'ativa' %}text-green-700{% elif m.status == 'pausada' %}text-amber-700{% else %}text-gray-400{% endif %}">{{ m.get_status_display }}</span>
+          </span>
+          {% if m.status != "encerrada" %}
+          <span class="flex gap-3">
+            <a href="{% url 'matricula_editar' m.pk %}" class="underline text-gray-700">Editar</a>
+            {% if m.status == "ativa" %}
+              <form method="post" action="{% url 'matricula_acao' m.pk 'pausar' %}">{% csrf_token %}<button class="underline text-gray-700">Pausar</button></form>
+            {% else %}
+              <form method="post" action="{% url 'matricula_acao' m.pk 'reativar' %}">{% csrf_token %}<button class="underline text-gray-700">Reativar</button></form>
+            {% endif %}
+            <form method="post" action="{% url 'matricula_acao' m.pk 'encerrar' %}" onsubmit="return confirm('Encerrar a matrícula em {{ m.plano|escapejs }}? Ela para de gerar cobranças e não pode ser reaberta.')">{% csrf_token %}<button class="underline text-red-700">Encerrar</button></form>
+          </span>
+          {% endif %}
+        </div>
+      </li>
       {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas.</li>{% endfor %}
     </ul>
   </section>
-  <section class="bg-white p-4 rounded-xl shadow-sm">
+  <section class="bg-white p-4 rounded-xl shadow-sm self-start">
     <h2 class="font-semibold mb-2">Nova matrícula</h2>
     <form method="post">{% csrf_token %}
       {{ form.as_div }}
       <button class="bg-black text-white rounded-lg px-4 py-2 text-sm">Matricular</button>
     </form>
   </section>
+</div>
+
+<h2 class="font-semibold mb-2">Histórico de cobranças</h2>
+<div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+<table class="w-full text-sm">
+  <thead class="text-left text-gray-500"><tr>
+    <th class="p-3">Mês</th>
+    <th class="p-3 hidden sm:table-cell">Vencimento</th>
+    <th class="p-3">Valor</th>
+    <th class="p-3 hidden sm:table-cell">Status</th>
+    <th class="p-3"><span class="sr-only">Ações</span></th>
+  </tr></thead>
+  <tbody class="divide-y divide-gray-200">
+    {% for c in cobrancas %}{% include "financeiro/_linha_cobranca.html" with contexto="aluno" %}
+    {% empty %}<tr><td colspan="5" class="p-3 text-gray-500">Nenhuma cobrança gerada ainda.</td></tr>{% endfor %}
+  </tbody>
+</table>
 </div>
 {% endblock %}

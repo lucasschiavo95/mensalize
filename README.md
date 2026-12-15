@@ -157,6 +157,9 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - **Geração idempotente:** `UNIQUE(matricula, competencia)` impede cobrança duplicada.
 - **Meses perdidos são recuperados:** se a tarefa ficar parada, a próxima execução gera os meses que passaram, a partir da última cobrança. Nunca cobra antes de `cobrar_a_partir_de` (data do cadastro ou da reativação da matrícula), então não cobra meses anteriores ao cadastro nem meses em pausa. Teto de 12 meses por execução.
 - **Aluno inativo não é cobrado**, e a baixa manual só vale para cobrança pendente.
+- **Baixa manual pode ser desfeita; pagamento do gateway, não.** O campo `baixa_manual` separa os dois. Estorno no Mercado Pago só reabre cobrança paga por Pix.
+- **Cancelar cobrança cancela o Pix no Mercado Pago antes.** Se o Pix já foi pago, o cancelamento é recusado; se o pagamento chegar depois do cancelamento, a cobrança vira paga (o dinheiro entrou).
+- **Editar matrícula ou plano só muda as próximas cobranças**; as já geradas guardam valor e vencimento. Pausar ou encerrar não cancela cobranças pendentes sozinho: o sistema avisa quantas ficaram para você decidir.
 - **Webhooks idempotentes:** `EventoWebhook.gateway_event_id` é único.
 - **Webhook não é fonte de verdade:** o pagamento é sempre consultado na API do gateway, com referência e valor conferidos.
 - **Tokens de clientes criptografados** no banco (Fernet).
@@ -169,4 +172,6 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
 - [ ] Pix Automático (quando o Mercado Pago liberar na API)
 - [ ] Lembretes por e-mail (D-3, D0, D+3) com Celery
 - [ ] Tailwind compilado (em vez do CDN) para produção
-- [ ] Editar e encerrar matrícula
+- [x] Histórico de cobranças na página do aluno
+- [x] Editar, pausar, reativar e encerrar matrícula; editar e desativar plano
+- [x] Desfazer baixa manual e cancelar cobrança

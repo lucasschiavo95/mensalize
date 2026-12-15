@@ -31,7 +31,7 @@
   {% endif %}
   <main class="max-w-5xl mx-auto px-4 py-6">
     {% for m in messages %}
-      <div class="mb-4 rounded-lg px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-800{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
+      <div class="mb-4 rounded-lg px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-800{% elif m.tags == 'info' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>

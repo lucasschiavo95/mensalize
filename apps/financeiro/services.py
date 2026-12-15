@@ -114,7 +114,40 @@ def _marcar_paga(cobranca: Cobranca, forma: str) -> None:
     cobranca.status = Cobranca.Status.PAGA
     cobranca.forma_pagamento = forma
     cobranca.pago_em = timezone.now()
-    cobranca.save(update_fields=["status", "forma_pagamento", "pago_em"])
+    cobranca.baixa_manual = True
+    cobranca.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual"])
+
+
+def desfazer_baixa(cobranca: Cobranca) -> None:
+    """Volta para pendente uma cobrança paga por baixa manual (ex.: baixa no aluno errado)."""
+    with transaction.atomic():
+        atual = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
+        if atual.status != Cobranca.Status.PAGA or not atual.baixa_manual:
+            raise BaixaInvalida("Só dá para desfazer uma baixa feita manualmente.")
+        atual.status = Cobranca.Status.PENDENTE
+        atual.pago_em = None
+        atual.forma_pagamento = ""
+        atual.baixa_manual = False
+        atual.save(update_fields=["status", "pago_em", "forma_pagamento", "baixa_manual"])
+
+
+def cancelar_cobranca(cobranca: Cobranca) -> None:
+    """Cancela uma cobrança pendente. Se houver Pix no gateway, cancela lá primeiro.
+
+    Se o gateway não deixar cancelar (ex.: o Pix acabou de ser pago), levanta
+    GatewayErro e a cobrança continua pendente.
+    """
+    with transaction.atomic():
+        atual = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=cobranca.pk)
+        if atual.status != Cobranca.Status.PENDENTE:
+            raise BaixaInvalida("Só dá para cancelar uma cobrança pendente.")
+        if atual.gateway_id:
+            gateway = gateway_da_organizacao(atual.organizacao)
+            if gateway is not None:
+                gateway.cancelar(atual.gateway_id)
+        atual.status = Cobranca.Status.CANCELADA
+        atual.cancelada_em = timezone.now()
+        atual.save(update_fields=["status", "cancelada_em"])
 
 
 # ------------------------------------------------------------------ Pix (gateway)
@@ -204,14 +237,20 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
         return f"Referência {situacao.referencia_externa!r} não confere com a cobrança {cobranca.pk}."
     with transaction.atomic():
         cobranca = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
-        if situacao.aprovado and cobranca.status == Cobranca.Status.PENDENTE:
+        if situacao.aprovado and cobranca.status in (Cobranca.Status.PENDENTE, Cobranca.Status.CANCELADA):
             if situacao.valor_centavos != cobranca.valor_centavos:
                 return f"Valor pago ({situacao.valor_centavos}) diferente do cobrado ({cobranca.valor_centavos})."
+            aviso = ""
+            if cobranca.status == Cobranca.Status.CANCELADA:
+                # O dinheiro entrou: a cobrança é reaberta como paga e o dono é avisado no log
+                aviso = "Pix pago depois de a cobrança ser cancelada: marcada como paga."
             cobranca.status = Cobranca.Status.PAGA
             cobranca.forma_pagamento = Cobranca.FormaPagamento.PIX
             cobranca.pago_em = situacao.pago_em or timezone.now()
-            cobranca.save(update_fields=["status", "forma_pagamento", "pago_em"])
-        elif situacao.estornado and cobranca.status == Cobranca.Status.PAGA and cobranca.forma_pagamento == Cobranca.FormaPagamento.PIX:
+            cobranca.baixa_manual = False
+            cobranca.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual"])
+            return aviso
+        elif situacao.estornado and cobranca.status == Cobranca.Status.PAGA and not cobranca.baixa_manual:
             cobranca.status = Cobranca.Status.PENDENTE
             cobranca.pago_em = None
             cobranca.forma_pagamento = ""

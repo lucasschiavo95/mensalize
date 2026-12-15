@@ -38,3 +38,27 @@ class MatriculaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Só deixa escolher planos da própria organização
         self.fields["plano"].queryset = Plano.objects.da(organizacao).filter(ativo=True)
+
+
+class MatriculaEditarForm(forms.ModelForm):
+    """Edição de matrícula: muda só as próximas cobranças, nunca as já geradas."""
+
+    class Meta:
+        model = Matricula
+        fields = ["plano", "dia_vencimento", "desconto_centavos", "fim"]
+        widgets = {"fim": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+        labels = {"desconto_centavos": "Desconto (centavos)", "fim": "Termina em (opcional)"}
+
+    def __init__(self, *args, organizacao, **kwargs):
+        super().__init__(*args, **kwargs)
+        planos = Plano.objects.da(organizacao).filter(ativo=True)
+        if self.instance.pk:
+            # mantém na lista o plano atual, mesmo que tenha sido desativado
+            planos = planos | Plano.objects.filter(pk=self.instance.plano_id)
+        self.fields["plano"].queryset = planos.distinct()
+
+    def clean_fim(self):
+        fim = self.cleaned_data.get("fim")
+        if fim and fim < self.instance.inicio:
+            raise forms.ValidationError("O fim não pode ser antes do início da matrícula.")
+        return fim

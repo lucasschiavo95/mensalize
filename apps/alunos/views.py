@@ -1,9 +1,16 @@
+from django.contrib import messages
+from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
+from apps.financeiro.models import Cobranca
+from apps.financeiro.views import _link_whatsapp
 from apps.organizacoes.decorators import requer_organizacao
 
-from .forms import AlunoForm, MatriculaForm, PlanoForm
-from .models import Aluno, Plano
+from .forms import AlunoForm, MatriculaEditarForm, MatriculaForm, PlanoForm
+from .models import Aluno, Matricula, Plano
 
 
 @requer_organizacao
@@ -36,8 +43,86 @@ def aluno_detalhe(request, pk):
         form.instance.aluno = aluno
         form.save()
         return redirect("aluno_detalhe", pk=aluno.pk)
-    matriculas = aluno.matriculas.select_related("plano")
-    return render(request, "alunos/detalhe.html", {"aluno": aluno, "matriculas": matriculas, "form": form})
+    ordem_status = Case(
+        When(status=Matricula.Status.ATIVA, then=Value(0)),
+        When(status=Matricula.Status.PAUSADA, then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+    matriculas = aluno.matriculas.select_related("plano").order_by(ordem_status, "-inicio")
+    cobrancas = list(
+        Cobranca.objects.da(request.organizacao)
+        .filter(matricula__aluno=aluno)
+        .select_related("matricula__aluno", "matricula__plano")
+        .order_by("-vencimento")
+    )
+    for c in cobrancas:
+        c.link_whatsapp = _link_whatsapp(request, c)
+    hoje = timezone.localdate()
+    resumo = Cobranca.objects.filter(matricula__aluno=aluno).aggregate(
+        em_aberto=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE), default=0),
+        atrasado=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE, vencimento__lt=hoje), default=0),
+        pago=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PAGA), default=0),
+    )
+    return render(request, "alunos/detalhe.html", {
+        "aluno": aluno, "matriculas": matriculas, "form": form, "cobrancas": cobrancas, "resumo": resumo,
+    })
+
+
+def _matricula_da_org(request, pk):
+    return get_object_or_404(Matricula.objects.da(request.organizacao).select_related("aluno", "plano"), pk=pk)
+
+
+def _avisar_pendentes(request, matricula):
+    n = matricula.cobrancas.filter(status=Cobranca.Status.PENDENTE).count()
+    if n:
+        messages.info(
+            request,
+            f"Esta matrícula ainda tem {n} cobrança(s) pendente(s). "
+            "Se não forem ser cobradas, cancele-as no histórico abaixo.",
+        )
+
+
+@requer_organizacao
+def matricula_editar(request, pk):
+    matricula = _matricula_da_org(request, pk)
+    if matricula.status == Matricula.Status.ENCERRADA:
+        messages.error(request, "Matrícula encerrada não pode ser editada.")
+        return redirect("aluno_detalhe", pk=matricula.aluno_id)
+    form = MatriculaEditarForm(request.POST or None, instance=matricula, organizacao=request.organizacao)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Matrícula atualizada. As mudanças valem para as próximas cobranças.")
+        return redirect("aluno_detalhe", pk=matricula.aluno_id)
+    return render(request, "alunos/matricula_form.html", {"form": form, "matricula": matricula})
+
+
+ACOES_MATRICULA = {
+    # ação: (status de origem permitidos, novo status, mensagem)
+    "pausar": ({Matricula.Status.ATIVA}, Matricula.Status.PAUSADA, "Matrícula pausada: não gera novas cobranças."),
+    "reativar": ({Matricula.Status.PAUSADA}, Matricula.Status.ATIVA, "Matrícula reativada: volta a cobrar a partir de hoje."),
+    "encerrar": ({Matricula.Status.ATIVA, Matricula.Status.PAUSADA}, Matricula.Status.ENCERRADA, "Matrícula encerrada."),
+}
+
+
+@require_POST
+@requer_organizacao
+def matricula_acao(request, pk, acao):
+    if acao not in ACOES_MATRICULA:
+        raise Http404
+    matricula = _matricula_da_org(request, pk)
+    origens, novo, mensagem = ACOES_MATRICULA[acao]
+    if matricula.status not in origens:
+        messages.error(request, f"Não dá para {acao} uma matrícula {matricula.get_status_display().lower()}.")
+        return redirect("aluno_detalhe", pk=matricula.aluno_id)
+    matricula.status = novo
+    if novo == Matricula.Status.ENCERRADA and not matricula.fim:
+        matricula.fim = max(timezone.localdate(), matricula.inicio)
+    matricula.save()
+    messages.success(request, mensagem)
+    if novo != Matricula.Status.ATIVA:
+        _avisar_pendentes(request, matricula)
+    return redirect("aluno_detalhe", pk=matricula.aluno_id)
 
 
 @requer_organizacao
@@ -47,5 +132,23 @@ def planos_lista(request):
         form.instance.organizacao = request.organizacao
         form.save()
         return redirect("planos_lista")
-    planos = Plano.objects.da(request.organizacao)
+    planos = Plano.objects.da(request.organizacao).annotate(
+        matriculas_ativas=Count("matriculas", filter=Q(matriculas__status=Matricula.Status.ATIVA))
+    ).order_by("-ativo", "nome")
     return render(request, "alunos/planos.html", {"planos": planos, "form": form})
+
+
+@requer_organizacao
+def plano_editar(request, pk):
+    plano = get_object_or_404(Plano.objects.da(request.organizacao), pk=pk)
+    valor_antes = plano.valor_centavos
+    form = PlanoForm(request.POST or None, instance=plano)
+    if form.is_valid():
+        form.save()
+        if plano.valor_centavos != valor_antes:
+            messages.success(request, "Plano atualizado. O novo valor vale para as próximas cobranças; as já geradas não mudam.")
+        else:
+            messages.success(request, "Plano atualizado.")
+        return redirect("planos_lista")
+    ativas = plano.matriculas.filter(status=Matricula.Status.ATIVA).count()
+    return render(request, "alunos/plano_form.html", {"form": form, "plano": plano, "ativas": ativas})

@@ -269,3 +269,83 @@ class BaixaManualTest(TestCase):
 
         with self.assertRaises(BaixaInvalida):
             dar_baixa_manual(self.c, "qualquer-c")
+
+
+class DesfazerECancelarTest(TestCase):
+    def setUp(self):
+        self.org, self.user, _ = criar_org("A")
+        gerar_cobrancas(date(2026, 12, 5))
+        self.c = Cobranca.objects.get()
+        self.client.force_login(self.user)
+
+    def post(self, nome, contexto=""):
+        return self.client.post(reverse(nome, args=[self.c.pk]), {"contexto": contexto}, HTTP_HX_REQUEST="true")
+
+    def test_desfazer_baixa_manual(self):
+        self.client.post(reverse("cobranca_baixa", args=[self.c.pk]), {"forma": "dinheiro"}, HTTP_HX_REQUEST="true")
+        self.c.refresh_from_db()
+        self.assertTrue(self.c.baixa_manual)
+        resp = self.post("cobranca_desfazer_baixa")
+        self.assertContains(resp, "Dar baixa")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.PENDENTE)
+        self.assertIsNone(self.c.pago_em)
+        self.assertEqual(self.c.forma_pagamento, "")
+        self.assertFalse(self.c.baixa_manual)
+
+    def test_nao_desfaz_pagamento_que_veio_do_gateway(self):
+        self.c.status = Cobranca.Status.PAGA
+        self.c.forma_pagamento = "pix"
+        self.c.baixa_manual = False
+        self.c.save()
+        resp = self.post("cobranca_desfazer_baixa")
+        self.assertContains(resp, "manualmente")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.PAGA)
+
+    def test_cancelar_sem_pix(self):
+        resp = self.post("cobranca_cancelar")
+        self.assertContains(resp, "Cancelada")
+        self.assertNotContains(resp, "Dar baixa")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.CANCELADA)
+        self.assertIsNotNone(self.c.cancelada_em)
+        # mês cancelado não é gerado de novo
+        self.assertEqual(gerar_cobrancas(date(2026, 12, 6)), 0)
+
+    def test_nao_cancela_cobranca_paga(self):
+        self.c.status = Cobranca.Status.PAGA
+        self.c.save()
+        resp = self.post("cobranca_cancelar")
+        self.assertContains(resp, "pendente")
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.PAGA)
+
+    def test_contexto_aluno_mostra_o_mes(self):
+        resp = self.post("cobranca_cancelar", contexto="aluno")
+        self.assertContains(resp, "12/2026")
+        self.assertNotContains(resp, "Aluno A")
+
+    def test_contexto_estranho_vira_padrao(self):
+        # desfazer em pendente devolve a linha com os botões, que levam o contexto
+        resp = self.post("cobranca_desfazer_baixa", contexto='"><script>')
+        self.assertNotContains(resp, "<script>")
+        self.assertNotContains(resp, "script")
+        self.assertContains(resp, "Aluno A")
+
+    def test_nao_mexe_em_cobranca_de_outra_org(self):
+        _, user_b, _ = criar_org("B")
+        self.client.force_login(user_b)
+        self.assertEqual(self.post("cobranca_cancelar").status_code, 404)
+        self.assertEqual(self.post("cobranca_desfazer_baixa").status_code, 404)
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.PENDENTE)
+
+    def test_lista_geral_abre_com_cobrancas(self):
+        # regressão: a linha da tabela quebrava (erro 500) fora da página do aluno
+        resp = self.client.get(reverse("cobrancas_lista"))
+        self.assertContains(resp, reverse("aluno_detalhe", args=[self.c.matricula.aluno_id]))
+        self.assertContains(resp, "Cancelar")
+
+    def test_get_e_recusado(self):
+        self.assertEqual(self.client.get(reverse("cobranca_cancelar", args=[self.c.pk])).status_code, 405)

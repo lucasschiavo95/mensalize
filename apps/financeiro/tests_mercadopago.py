@@ -223,7 +223,9 @@ class AssinaturaTest(TestCase):
         self.assertFalse(mp.assinatura_valida("", "req-1", "123", "segredo-webhook"))
 
 
-class WebhookTest(BaseMP):
+class ComPixMP(BaseMP):
+    """Cobrança com Pix já gerado numa conta Mercado Pago conectada."""
+
     def setUp(self):
         super().setUp()
         conectar(self.org, token="APP_USR-da-escolinha")
@@ -240,6 +242,8 @@ class WebhookTest(BaseMP):
             HTTP_X_REQUEST_ID="req-1",
         )
 
+
+class WebhookTest(ComPixMP):
     @patch("apps.financeiro.gateways.mercadopago.requests.get")
     def test_pagamento_aprovado_da_baixa(self, get):
         get.return_value = resposta(200, pagamento_mp(
@@ -347,3 +351,73 @@ class ComandoTestarMercadoPagoTest(TestCase):
         self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer APP_USR-teste")
         self.assertFalse(Cobranca.objects.exists())
         self.assertFalse(ContaMercadoPago.objects.exists())
+
+
+class CancelarComPixTest(ComPixMP):
+    """Cancelar uma cobrança com Pix gerado cancela o Pix no Mercado Pago antes."""
+
+    def cancelar(self):
+        from .services import cancelar_cobranca
+
+        cancelar_cobranca(self.cobranca)
+        self.cobranca.refresh_from_db()
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.put")
+    def test_cancela_no_gateway(self, put):
+        put.return_value = resposta(200, pagamento_mp(status="cancelled"))
+        self.cancelar()
+        self.assertTrue(put.call_args.args[0].endswith("/v1/payments/555"))
+        self.assertEqual(put.call_args.kwargs["json"], {"status": "cancelled"})
+        self.assertEqual(put.call_args.kwargs["headers"]["Authorization"], "Bearer APP_USR-da-escolinha")
+        self.assertEqual(self.cobranca.status, Cobranca.Status.CANCELADA)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    @patch("apps.financeiro.gateways.mercadopago.requests.put")
+    def test_pix_ja_pago_nao_deixa_cancelar(self, put, get):
+        put.return_value = resposta(400, {"message": "cannot cancel"})
+        get.return_value = resposta(200, pagamento_mp(status="approved", ref=f"cobranca:{self.cobranca.pk}"))
+        with self.assertRaisesMessage(GatewayErro, "já foi pago"):
+            self.cancelar()
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.PENDENTE)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    @patch("apps.financeiro.gateways.mercadopago.requests.put")
+    def test_pix_ja_cancelado_la_segue(self, put, get):
+        put.return_value = resposta(400, {})
+        get.return_value = resposta(200, pagamento_mp(status="cancelled", ref=f"cobranca:{self.cobranca.pk}"))
+        self.cancelar()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.CANCELADA)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.put")
+    def test_erro_de_rede_mostra_mensagem_na_linha(self, put):
+        import requests
+
+        put.side_effect = requests.ConnectionError()
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("cobranca_cancelar", args=[self.cobranca.pk]), HTTP_HX_REQUEST="true")
+        self.assertContains(resp, "Não foi possível falar com o Mercado Pago")
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.PENDENTE)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    @patch("apps.financeiro.gateways.mercadopago.requests.put")
+    def test_pix_pago_depois_de_cancelar_vira_paga(self, put, get):
+        put.return_value = resposta(200, {})
+        self.cancelar()
+        get.return_value = resposta(200, pagamento_mp(status="approved", ref=f"cobranca:{self.cobranca.pk}"))
+        self.notificar()
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.PAGA)
+        self.assertFalse(self.cobranca.baixa_manual)
+        self.assertIn("cancelada", EventoWebhook.objects.get().erro)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    def test_estorno_nao_desfaz_baixa_manual(self, get):
+        from .services import dar_baixa_manual
+
+        dar_baixa_manual(self.cobranca, "dinheiro")
+        get.return_value = resposta(200, pagamento_mp(status="refunded", ref=f"cobranca:{self.cobranca.pk}"))
+        self.notificar()
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.PAGA)

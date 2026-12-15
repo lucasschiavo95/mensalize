@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-lg bg-white p-6 rounded-xl shadow-sm">
+  <h1 class="text-xl font-semibold mb-1">Editar plano</h1>
+  <p class="text-sm text-gray-600 mb-4">{{ ativas }} matrícula{{ ativas|pluralize }} ativa{{ ativas|pluralize }} neste plano.</p>
+  <p class="text-sm bg-amber-50 text-amber-900 rounded-lg px-3 py-2 mb-4">Mudar o valor afeta só as próximas cobranças. Desativar o plano tira ele das novas matrículas, mas as que já existem continuam cobrando.</p>
+  <form method="post">{% csrf_token %}
+    {{ form.as_div }}
+    <div class="flex gap-3 items-center">
+      <button class="bg-black text-white rounded-lg px-4 py-2">Salvar</button>
+      <a href="{% url 'planos_lista' %}" class="text-sm underline">Voltar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

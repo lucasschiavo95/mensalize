@@ -160,6 +160,26 @@ class MercadoPagoGateway:
             referencia_externa=d.get("external_reference") or "",
         )
 
+    def cancelar(self, gateway_id: str) -> None:
+        """Cancela um Pix pendente, para o QR Code antigo deixar de aceitar pagamento."""
+        try:
+            resp = requests.put(
+                f"{API}/v1/payments/{gateway_id}", json={"status": "cancelled"},
+                headers=self._headers(), timeout=TIMEOUT,
+            )
+        except requests.RequestException as e:
+            raise GatewayErro("Não foi possível falar com o Mercado Pago para cancelar o Pix.") from e
+        if resp.status_code == 200:
+            return
+        # Já pago? Então não dá para cancelar: quem chamou precisa saber
+        situacao = self.consultar(gateway_id)
+        if situacao.cancelado:
+            return
+        if situacao.aprovado:
+            raise GatewayErro("Este Pix já foi pago no Mercado Pago; não dá para cancelar a cobrança.")
+        logger.warning("Mercado Pago PUT /v1/payments/%s respondeu %s: %s", gateway_id, resp.status_code, resp.text[:500])
+        raise GatewayErro("O Mercado Pago não aceitou cancelar o Pix desta cobrança.")
+
     @staticmethod
     def _calcular_expiracao(cobranca) -> datetime:
         fim_do_dia = datetime.combine(

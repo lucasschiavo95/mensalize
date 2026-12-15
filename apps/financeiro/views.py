@@ -10,7 +10,7 @@ from apps.organizacoes.decorators import requer_organizacao
 
 from .gateways.base import GatewayErro
 from .models import Cobranca
-from .services import BaixaInvalida, criar_pix, dar_baixa_manual
+from .services import BaixaInvalida, cancelar_cobranca, criar_pix, dar_baixa_manual, desfazer_baixa
 from .templatetags.dinheiro import reais
 
 
@@ -28,10 +28,23 @@ def cobrancas_lista(request):
     return render(request, "financeiro/cobrancas.html", {"cobrancas": cobrancas, "status": status})
 
 
+def _linha(request, cobranca, erro=""):
+    """Renderiza a linha de uma cobrança (usada pelas ações via HTMX)."""
+    cobranca.link_whatsapp = _link_whatsapp(request, cobranca)
+    contexto = "aluno" if request.POST.get("contexto") == "aluno" else ""
+    return render(request, "financeiro/_linha_cobranca.html", {"c": cobranca, "contexto": contexto, "erro": erro})
+
+
+def _cobranca_da_org(request, pk):
+    return get_object_or_404(
+        Cobranca.objects.da(request.organizacao).select_related("matricula__aluno", "matricula__plano"), pk=pk
+    )
+
+
 @require_POST
 @requer_organizacao
 def cobranca_baixa(request, pk):
-    cobranca = get_object_or_404(Cobranca.objects.da(request.organizacao), pk=pk)
+    cobranca = _cobranca_da_org(request, pk)
     forma = request.POST.get("forma", Cobranca.FormaPagamento.DINHEIRO)
     if forma not in Cobranca.FormaPagamento.values:
         return HttpResponseBadRequest("Forma de pagamento inválida.")
@@ -40,8 +53,33 @@ def cobranca_baixa(request, pk):
     except BaixaInvalida:
         # Já paga ou cancelada (ex.: outra aba, ou o Pix caiu antes): mostra a situação atual
         cobranca.refresh_from_db()
-    cobranca.link_whatsapp = _link_whatsapp(request, cobranca)
-    return render(request, "financeiro/_linha_cobranca.html", {"c": cobranca})
+    return _linha(request, cobranca)
+
+
+@require_POST
+@requer_organizacao
+def cobranca_desfazer_baixa(request, pk):
+    cobranca = _cobranca_da_org(request, pk)
+    erro = ""
+    try:
+        desfazer_baixa(cobranca)
+    except BaixaInvalida as e:
+        erro = str(e)
+    cobranca.refresh_from_db()
+    return _linha(request, cobranca, erro)
+
+
+@require_POST
+@requer_organizacao
+def cobranca_cancelar(request, pk):
+    cobranca = _cobranca_da_org(request, pk)
+    erro = ""
+    try:
+        cancelar_cobranca(cobranca)
+    except (BaixaInvalida, GatewayErro) as e:
+        erro = str(e)
+    cobranca.refresh_from_db()
+    return _linha(request, cobranca, erro)
 
 
 def pagar(request, token):

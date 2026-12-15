@@ -4,7 +4,18 @@
 <h1 class="text-2xl font-semibold mb-4">Planos</h1>
 <div class="grid md:grid-cols-2 gap-6">
   <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200 self-start">
-    {% for p in planos %}<li class="p-3 flex justify-between text-sm"><span>{{ p.nome }}</span><span>{{ p.valor_centavos|reais }}</span></li>
+    {% for p in planos %}
+    <li class="p-3 flex justify-between gap-3 text-sm {% if not p.ativo %}text-gray-400{% endif %}">
+      <span>
+        {{ p.nome }}
+        {% if not p.ativo %}<span class="ml-1 text-xs bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}
+        <span class="block text-xs text-gray-500">{{ p.matriculas_ativas }} matrícula{{ p.matriculas_ativas|pluralize }} ativa{{ p.matriculas_ativas|pluralize }}</span>
+      </span>
+      <span class="flex gap-3 items-start whitespace-nowrap">
+        {{ p.valor_centavos|reais }}
+        <a href="{% url 'plano_editar' p.pk %}" class="underline text-gray-700">Editar</a>
+      </span>
+    </li>
     {% empty %}<li class="p-3 text-sm text-gray-500">Crie seu primeiro plano.</li>{% endfor %}
   </ul>
   <form method="post" class="bg-white p-4 rounded-xl shadow-sm">{% csrf_token %}

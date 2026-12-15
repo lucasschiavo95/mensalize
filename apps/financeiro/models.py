@@ -38,6 +38,9 @@ class Cobranca(DaOrganizacao):
     token_publico = models.CharField(max_length=32, unique=True, default=gerar_token)
     pago_em = models.DateTimeField(null=True, blank=True)
     forma_pagamento = models.CharField(max_length=10, choices=FormaPagamento.choices, blank=True)
+    # True quando alguém deu baixa pela tela; só essa baixa pode ser desfeita
+    baixa_manual = models.BooleanField(default=False)
+    cancelada_em = models.DateTimeField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:

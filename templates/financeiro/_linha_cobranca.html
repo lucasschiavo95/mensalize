@@ -1,21 +1,33 @@
 {% load dinheiro %}
-{# No celular: vencimento e status aparecem embaixo do nome; colunas próprias só a partir de sm #}
+{# contexto="aluno": na página do aluno, a 1ª coluna mostra o mês e o plano em vez do nome #}
 <tr id="cobranca-{{ c.pk }}" class="align-top sm:align-middle">
   <td class="p-3">
-    <span class="font-medium sm:font-normal">{{ c.matricula.aluno }}</span>
+    {% if contexto == "aluno" %}
+      <span class="font-medium sm:font-normal">{{ c.competencia|date:"m/Y" }}</span>
+      <span class="block text-xs text-gray-500">{{ c.matricula.plano }}</span>
+    {% else %}
+      <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}" class="font-medium sm:font-normal hover:underline">{{ c.matricula.aluno }}</a>
+    {% endif %}
     <span class="block sm:hidden text-xs text-gray-500 mt-0.5">Vence {{ c.vencimento|date:"d/m" }}</span>
     <span class="block sm:hidden text-xs">{% include "financeiro/_status_cobranca.html" %}</span>
+    {% if erro %}<span class="block text-xs text-red-700 mt-1">{{ erro }}</span>{% endif %}
   </td>
   <td class="p-3 hidden sm:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
   <td class="p-3 whitespace-nowrap">{{ c.valor_centavos|reais }}</td>
   <td class="p-3 hidden sm:table-cell">{% include "financeiro/_status_cobranca.html" %}</td>
   <td class="p-3 text-right whitespace-nowrap">
+    <div class="flex flex-col items-end gap-2 sm:flex-row sm:justify-end sm:gap-3">
     {% if c.status == "pendente" %}
-      <div class="flex flex-col items-end gap-2 sm:flex-row sm:justify-end sm:gap-3">
-        {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="underline">WhatsApp</a>{% endif %}
-        <button class="underline" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro"}'
-                hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Marcar como paga em dinheiro?">Dar baixa</button>
-      </div>
+      {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="underline">WhatsApp</a>{% endif %}
+      <button class="underline" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro", "contexto": "{{ contexto }}"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Marcar como paga em dinheiro?">Dar baixa</button>
+      <button class="underline text-gray-500" hx-post="{% url 'cobranca_cancelar' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML"
+              hx-confirm="Cancelar a cobrança de {{ c.valor_centavos|reais }} ({{ c.competencia|date:'m/Y' }})? O Pix dela deixa de funcionar.">Cancelar</button>
+    {% elif c.status == "paga" and c.baixa_manual %}
+      <button class="underline text-gray-500" hx-post="{% url 'cobranca_desfazer_baixa' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Desfazer a baixa? A cobrança volta para pendente.">Desfazer baixa</button>
     {% endif %}
+    </div>
   </td>
 </tr>
