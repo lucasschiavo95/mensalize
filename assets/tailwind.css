@@ -35,3 +35,14 @@ form label {
   color: #b91c1c;
   font-size: 0.8rem;
 }
+/* Texto de ajuda dos campos (ex.: regras de senha): pequeno e discreto */
+form .helptext {
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+  color: #6b7280;
+  margin: 0.25rem 0 0;
+}
+form .helptext ul {
+  list-style: disc;
+  padding-left: 1rem;
+}

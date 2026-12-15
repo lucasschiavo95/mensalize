@@ -57,6 +57,19 @@ def verificar_producao(app_configs, **kwargs):
             id="mensalize.E006",
         ))
 
+    if settings.EMAIL_BACKEND.rsplit(".", 2)[-2] in ("console", "locmem", "dummy", "filebased"):
+        erros.append(Error(
+            "Nenhum servidor de e-mail configurado: a recuperação de senha não chega a ninguém.",
+            hint="Defina EMAIL_URL, ex.: smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587",
+            id="mensalize.E007",
+        ))
+    if settings.DEFAULT_FROM_EMAIL.rstrip(">").endswith("@localhost"):
+        erros.append(Error(
+            "EMAIL_REMETENTE não está definido.",
+            hint='Use um endereço do seu domínio, ex.: "Mensalize <nao-responda@seudominio.com.br>"',
+            id="mensalize.E008",
+        ))
+
     if settings.ADMIN_URL == "admin/":
         erros.append(Info("O admin está no endereço padrão /admin/.",
                           hint="Defina ADMIN_URL com um caminho difícil de adivinhar.", id="mensalize.I001"))

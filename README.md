@@ -142,6 +142,8 @@ Variáveis obrigatórias:
 | `CSRF_TRUSTED_ORIGINS` | `https://` + seu domínio |
 | `URL_PUBLICA` | `https://` + seu domínio |
 | `MERCADOPAGO_WEBHOOK_SECRET` | obrigatório se `MERCADOPAGO_CLIENT_ID` estiver definido |
+| `EMAIL_URL` | servidor SMTP, ex.: `smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587` |
+| `EMAIL_REMETENTE` | ex.: `Mensalize <nao-responda@seudominio.com.br>` |
 
 Recomendadas:
 
@@ -176,6 +178,24 @@ A pasta `.vscode` já vem configurada:
 - **Terminal > Run Task > Tailwind: watch** recompila o CSS enquanto você edita os templates
 
 Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** depois).
+
+## E-mail e recuperação de senha
+
+Em "Entrar" há o link **Esqueci minha senha**: a pessoa digita o e-mail do
+cadastro e recebe um link que vale por 1 hora e só pode ser usado uma vez. Logado,
+dá para trocar a senha em **Configurações > Alterar senha**.
+
+Em desenvolvimento nada é enviado: o e-mail aparece no terminal onde o
+`runserver` está rodando, com o link para copiar.
+
+Em produção, defina `EMAIL_URL` com um serviço de SMTP (Brevo, Resend, Amazon
+SES, Mailgun...) e `EMAIL_REMETENTE` com um endereço do seu domínio. Configure
+SPF e DKIM do domínio no serviço escolhido, senão os e-mails tendem a cair no spam.
+Sem `EMAIL_URL`, o container de produção não sobe (veja "Produção").
+
+Proteções: a tela responde igual exista ou não a conta (não serve para descobrir
+quem é cliente), no máximo 3 pedidos por e-mail por hora, e trocar a senha
+desconecta as outras sessões e libera o bloqueio de login.
 
 ## CSS (Tailwind)
 
@@ -240,6 +260,7 @@ no nome (cache longo no navegador) e versão `.gz`, servidos pelo WhiteNoise.
 - [ ] Lembretes por e-mail (D-3, D0, D+3) com Celery
 - [x] Configurações de segurança para produção
 - [x] Tailwind compilado (em vez do CDN) para produção
+- [x] Recuperar e alterar senha
 - [x] Histórico de cobranças na página do aluno
 - [x] Editar, pausar, reativar e encerrar matrícula; editar e desativar plano
 - [x] Desfazer baixa manual e cancelar cobrança

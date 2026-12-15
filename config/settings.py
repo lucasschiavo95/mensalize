@@ -96,6 +96,19 @@ CACHES = {"default": env.cache_url_config(env("CACHE_URL", default="") or "locme
 
 # Login: após este número de senhas erradas para o mesmo usuário, bloqueia
 # novas tentativas por LOGIN_BLOQUEIO_MINUTOS.
+# ------------------------------------------------------------------ E-mail
+# Usado na recuperação de senha. Em desenvolvimento (EMAIL_URL vazio), o
+# e-mail não é enviado: aparece no terminal onde o runserver está rodando.
+# Produção, ex.: EMAIL_URL=smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587
+globals().update(env.email_url_config(env("EMAIL_URL", default="") or "consolemail://"))
+DEFAULT_FROM_EMAIL = env("EMAIL_REMETENTE", default="Mensalize <nao-responda@localhost>")
+EMAIL_TIMEOUT = 10
+
+# Link de "esqueci minha senha": vale por 1 hora e deixa de valer quando é usado
+PASSWORD_RESET_TIMEOUT = 60 * 60
+# Pedidos de nova senha para o mesmo e-mail, por hora (evita encher a caixa de alguém)
+RECUPERAR_SENHA_MAX_POR_HORA = env.int("RECUPERAR_SENHA_MAX_POR_HORA", default=3)
+
 AUTHENTICATION_BACKENDS = ["apps.organizacoes.seguranca.ModelBackendComLimite"]
 LOGIN_MAX_TENTATIVAS = env.int("LOGIN_MAX_TENTATIVAS", default=5)
 LOGIN_BLOQUEIO_MINUTOS = env.int("LOGIN_BLOQUEIO_MINUTOS", default=15)

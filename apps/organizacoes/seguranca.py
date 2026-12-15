@@ -36,6 +36,18 @@ def limpar_falhas(username: str) -> None:
     cache.delete(_chave(username))
 
 
+def pode_pedir_nova_senha(email: str) -> bool:
+    """Conta um pedido de nova senha para o e-mail; False se passou do limite da hora."""
+    chave = "nova-senha:" + hashlib.sha256((email or "").strip().lower().encode()).hexdigest()
+    cache.add(chave, 0, timeout=60 * 60)
+    try:
+        pedidos = cache.incr(chave)
+    except ValueError:
+        cache.set(chave, 1, timeout=60 * 60)
+        pedidos = 1
+    return pedidos <= settings.RECUPERAR_SENHA_MAX_POR_HORA
+
+
 class ModelBackendComLimite(ModelBackend):
     def authenticate(self, request, username=None, password=None, **kwargs):
         if username is None:

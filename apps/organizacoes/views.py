@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import login
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
+from django.http import HttpResponseRedirect
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
 from django.shortcuts import redirect, render
@@ -12,7 +13,7 @@ from apps.financeiro.models import Cobranca, ContaMercadoPago
 from .decorators import requer_organizacao
 from .forms import CadastroForm, OnboardingForm
 from .models import Membro, Organizacao
-from .seguranca import login_bloqueado
+from .seguranca import limpar_falhas, login_bloqueado, pode_pedir_nova_senha
 
 
 class EntrarView(LoginView):
@@ -26,6 +27,43 @@ class EntrarView(LoginView):
             )
             return self.render_to_response(contexto, status=429)
         return super().post(request, *args, **kwargs)
+
+
+def _validade_do_link():
+    horas = settings.PASSWORD_RESET_TIMEOUT // 3600
+    return "1 hora" if horas == 1 else f"{horas} horas"
+
+
+class EsqueciSenhaView(PasswordResetView):
+    """Pede o e-mail e manda o link de nova senha.
+
+    A resposta é sempre a mesma, exista ou não uma conta com o e-mail: assim
+    a tela não serve para descobrir quem é cliente.
+    """
+
+    email_template_name = "registration/email_nova_senha.txt"
+    subject_template_name = "registration/email_nova_senha_assunto.txt"
+
+    def get_extra_email_context(self):
+        return {"validade": _validade_do_link()}
+
+    def form_valid(self, form):
+        if not pode_pedir_nova_senha(form.cleaned_data["email"]):
+            # passou do limite: não envia, mas responde igual
+            return HttpResponseRedirect(self.get_success_url())
+        self.extra_email_context = self.get_extra_email_context()
+        return super().form_valid(form)
+
+
+class NovaSenhaView(PasswordResetConfirmView):
+    def form_valid(self, form):
+        resposta = super().form_valid(form)
+        # quem trocou a senha pelo e-mail não continua bloqueado pelas tentativas erradas
+        limpar_falhas(form.user.get_username())
+        return resposta
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), "validade": _validade_do_link()}
 
 
 def cadastro(request):

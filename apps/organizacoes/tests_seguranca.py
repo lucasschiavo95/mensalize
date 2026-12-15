@@ -63,6 +63,8 @@ class LimiteDeLoginTest(TestCase):
 PRODUCAO = dict(
     CHAVE_CRIPTOGRAFIA=CHAVE_OK, URL_PUBLICA="https://m.exemplo.com", ADMIN_URL="painel-x/",
     MERCADOPAGO_CLIENT_ID="1", MERCADOPAGO_WEBHOOK_SECRET="s",
+    EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+    DEFAULT_FROM_EMAIL="Mensalize <nao-responda@m.exemplo.com>",
 )
 
 
@@ -95,6 +97,13 @@ class VerificacoesDeProducaoTest(TestCase):
     def test_estaticos_comprimidos_sem_collectstatic(self):
         with self.settings(STATIC_ROOT="/caminho/que/nao/existe"):
             self.assertEqual(self.ids(STATIC_COMPRIMIDO=True), ["mensalize.E006"])
+
+    def test_sem_servidor_de_email(self):
+        backend = "django.core.mail.backends.console.EmailBackend"
+        self.assertEqual(self.ids(EMAIL_BACKEND=backend), ["mensalize.E007"])
+
+    def test_remetente_padrao(self):
+        self.assertEqual(self.ids(DEFAULT_FROM_EMAIL="Mensalize <nao-responda@localhost>"), ["mensalize.E008"])
 
     def test_admin_no_endereco_padrao_so_informa(self):
         self.assertEqual(self.ids(ADMIN_URL="admin/"), ["mensalize.I001"])

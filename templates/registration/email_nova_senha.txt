@@ -1,0 +1,11 @@
+{% autoescape off %}Olá!
+
+Recebemos um pedido para criar uma senha nova na sua conta do Mensalize.
+Para escolher a senha nova, abra o link abaixo. Ele vale por {{ validade }} e só pode ser usado uma vez:
+
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+Seu usuário para entrar é: {{ user.get_username }}
+
+Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.
+{% endautoescape %}
