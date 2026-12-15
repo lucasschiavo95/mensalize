@@ -6,7 +6,8 @@ from wsgiref.util import setup_testing_defaults
 
 import sentry_sdk
 from django.core.handlers.wsgi import WSGIHandler
-from django.db import OperationalError
+from django.core.signals import request_finished, request_started
+from django.db import OperationalError, close_old_connections
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from sentry_sdk.transport import Transport
@@ -97,9 +98,17 @@ class SentryTest(TestCase):
         }
         setup_testing_defaults(environ)
         status = []
-        resposta = WSGIHandler()(environ, lambda s, h, exc_info=None: status.append(s))
-        b"".join(resposta)
-        resposta.close()
+        # Como o Client dos testes: no início e no fim da requisição o Django fecharia
+        # a conexão com o banco, e no PostgreSQL isso derruba a transação do teste
+        request_started.disconnect(close_old_connections)
+        request_finished.disconnect(close_old_connections)
+        try:
+            resposta = WSGIHandler()(environ, lambda s, h, exc_info=None: status.append(s))
+            b"".join(resposta)
+            resposta.close()
+        finally:
+            request_started.connect(close_old_connections)
+            request_finished.connect(close_old_connections)
         return int(status[0].split()[0])
 
     def evento(self):
