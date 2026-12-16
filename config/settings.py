@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import environ
 
@@ -10,8 +11,22 @@ environ.Env.read_env(BASE_DIR / ".env")
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
+# Endereço público do sistema (HTTPS): vai nos links de pagamento, no retorno do
+# OAuth e nos webhooks. Em desenvolvimento, use um túnel (ngrok, cloudflared)
+# apontando para a porta 8000.
+URL_PUBLICA = env("URL_PUBLICA", default="").rstrip("/")
+
+# O domínio da URL_PUBLICA já é aceito: em produção, basta configurar ela.
+# ALLOWED_HOSTS e CSRF_TRUSTED_ORIGINS só para domínios a mais.
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+if URL_PUBLICA:
+    _url = urlsplit(URL_PUBLICA)
+    if _url.hostname and _url.hostname not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_url.hostname)
+    _origem = f"{_url.scheme}://{_url.netloc}"
+    if _url.netloc and _origem not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origem)
 
 # Endereço do admin. Em produção, troque por algo difícil de adivinhar.
 ADMIN_URL = env("ADMIN_URL", default="admin/").strip("/") + "/"
@@ -170,10 +185,6 @@ LEMBRETES_HORA_FIM = env.int("LEMBRETES_HORA_FIM", default=20)
 # Quantos dias antes do vencimento a cobrança é gerada
 DIAS_ANTECEDENCIA_COBRANCA = env.int("DIAS_ANTECEDENCIA_COBRANCA", default=7)
 
-# Endereço público do sistema (HTTPS), usado no retorno do OAuth e nos webhooks.
-# Em desenvolvimento, use um túnel (ngrok, cloudflared) apontando para a porta 8000.
-URL_PUBLICA = env("URL_PUBLICA", default="").rstrip("/")
-
 # Chave usada para criptografar os tokens dos clientes no banco.
 # Gere com: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 # Sem ela, deriva uma chave do SECRET_KEY (aceitável só em desenvolvimento).
@@ -214,7 +225,12 @@ LOGGING = {
     },
     "root": {"handlers": ["console", "aviso_email"], "level": LOG_LEVEL},
     # Sem isso, em produção (DEBUG=False) os erros 500 não aparecem em lugar nenhum
-    "loggers": {"django": {"handlers": ["console", "aviso_email"], "level": LOG_LEVEL, "propagate": False}},
+    "loggers": {
+        "django": {"handlers": ["console", "aviso_email"], "level": LOG_LEVEL, "propagate": False},
+        # Robôs varrem a internet com domínios inventados no cabeçalho Host. O Django
+        # já responde 400; avisar por e-mail a cada um só enche a caixa de alarme falso.
+        "django.security.DisallowedHost": {"handlers": ["console"], "propagate": False},
+    },
 }
 
 # ------------------------------------------------------------------ Aviso de erros

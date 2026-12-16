@@ -64,7 +64,8 @@ configuração de produção.
 
 ## Documentação
 
-- [Produção](docs/producao.md): hospedagem, variáveis, agendamento da rotina, e-mail e backup
+- [Primeiro deploy](docs/deploy.md): passo a passo no Railway (ou no Render)
+- [Produção](docs/producao.md): variáveis, agendamento da rotina, e-mail, backup e segurança
 - [Mercado Pago](docs/mercadopago.md): configurar a aplicação, testar com usuários de teste
 - [Desenvolvimento](docs/desenvolvimento.md): VS Code, CSS, Ruff, estrutura e decisões do projeto
 

@@ -9,24 +9,23 @@ O Mensalize precisa de três coisas numa hospedagem:
 Serve qualquer plataforma que tenha os três: Render, Railway, Fly.io, Heroku, ou
 um servidor (VPS) com cron. Não precisa de Redis, fila nem Docker.
 
+Passo a passo no Railway (e no Render): [deploy.md](deploy.md).
+
 ## Passos
 
-**Build** (instala e prepara os arquivos estáticos):
+**Build:** só instalar as dependências (a maioria das plataformas faz sozinha):
 
     pip install -r requirements.txt
-    python manage.py collectstatic --noinput
-
-**Antes de cada versão nova** (muitas plataformas chamam de *release* ou *pre-deploy*):
-
-    python manage.py migrate --noinput
 
 **Início do serviço web:**
 
-    python manage.py check --deploy --fail-level WARNING && gunicorn config.wsgi --bind 0.0.0.0:$PORT
+    gunicorn
 
-O `check --deploy` confere a configuração antes de subir: se faltar algo (HTTPS,
-chave, e-mail...), o sistema **não sobe** e o log diz o que corrigir. O CI faz
-esse mesmo teste a cada push.
+O `gunicorn.conf.py` faz o resto antes de abrir as portas: `collectstatic`,
+`check --deploy` e `migrate`. Se faltar algo na configuração (HTTPS, chave,
+e-mail...), o sistema **não sobe** e o log diz o que corrigir; na maioria das
+plataformas a versão anterior continua no ar. O CI sobe o sistema desse mesmo
+jeito a cada push. Processos em paralelo: `WEB_CONCURRENCY` (padrão 2).
 
 **Agendamento**, de hora em hora (Cron Job da plataforma, ou `crontab -e` num VPS):
 
@@ -43,13 +42,14 @@ vez `python manage.py createsuperuser` no terminal da plataforma.
 
 ## Variáveis de ambiente
 
+`python scripts/variaveis_producao.py` gera todas, com as chaves já sorteadas;
+depois é só trocar o que diz `TROQUE`.
+
 | Variável | Valor |
 |---|---|
 | `SECRET_KEY` | longa e aleatória: `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
 | `DATABASE_URL` | `postgres://USUARIO:SENHA@HOST:5432/BANCO` (a plataforma costuma preencher) |
-| `ALLOWED_HOSTS` | seu domínio, ex.: `mensalize.com.br` |
-| `CSRF_TRUSTED_ORIGINS` | `https://` + seu domínio |
-| `URL_PUBLICA` | `https://` + seu domínio (vai nos links de pagamento) |
+| `URL_PUBLICA` | `https://` + seu domínio (vai nos links de pagamento). O domínio dela já é aceito: não precisa de `ALLOWED_HOSTS` |
 | `HTTPS` | `True`: redireciona para HTTPS, cookies só em HTTPS e HSTS |
 | `STATIC_COMPRIMIDO` | `True`: CSS com hash no nome e gzip, servidos pelo WhiteNoise |
 | `CHAVE_CRIPTOGRAFIA` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
@@ -63,6 +63,9 @@ vez `python manage.py createsuperuser` no terminal da plataforma.
 com ela; se mudar, cada negócio precisa conectar o Mercado Pago de novo.
 
 Opcionais:
+
+- `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS`: só para domínios além do da `URL_PUBLICA`
+  (ex.: `www.` apontando para o mesmo sistema).
 
 - `ADMIN_URL`: tira o admin de `/admin/` (ex.: `painel-x7k2/`).
 - `HSTS_SEGUNDOS`: começa em 3600 (1 hora). Depois de confirmar que tudo abre em

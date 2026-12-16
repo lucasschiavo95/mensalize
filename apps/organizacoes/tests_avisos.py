@@ -80,6 +80,13 @@ class AvisoDeErroTest(TestCase):
         self.pagina_quebrada()
         self.assertEqual(len(mail.outbox), 2)
 
+    def test_dominio_desconhecido_nao_avisa(self):
+        # robôs mandam Host inventado o tempo todo: responde 400 e não vira alarme
+        with logs_como_em_producao():
+            resp = self.cliente.get("/entrar/", HTTP_HOST="robo.invalido")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(mail.outbox, [])
+
     @override_settings(DEBUG=True)
     def test_em_desenvolvimento_nao_manda(self):
         self.pagina_quebrada()

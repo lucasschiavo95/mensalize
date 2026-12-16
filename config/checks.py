@@ -106,6 +106,24 @@ def verificar_producao(app_configs, **kwargs):
             )
         )
 
+    # Valores de exemplo de scripts/variaveis_producao.py que ficaram sem trocar
+    exemplos = {
+        "URL_PUBLICA": settings.URL_PUBLICA,
+        "EMAIL_URL": " ".join(str(v) for v in settings.MAILERS["default"].get("OPTIONS", {}).values()),
+        "EMAIL_REMETENTE": settings.DEFAULT_FROM_EMAIL,
+        "CONTROLADOR": settings.CONTROLADOR,
+        "CONTATO_EMAIL": settings.CONTATO_EMAIL,
+    }
+    for nome, valor in exemplos.items():
+        if "TROQUE" in valor:
+            erros.append(
+                Error(
+                    f"{nome} ainda tem o valor de exemplo.",
+                    hint="Troque o trecho TROQUE pelo valor de verdade (veja docs/deploy.md).",
+                    id="mensalize.E010",
+                )
+            )
+
     if settings.ADMIN_URL == "admin/":
         erros.append(
             Info(

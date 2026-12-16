@@ -117,6 +117,18 @@ class VerificacoesDeProducaoTest(TestCase):
         self.assertEqual(self.ids(CONTROLADOR=""), ["mensalize.E009"])
         self.assertEqual(self.ids(CONTATO_EMAIL=""), ["mensalize.E009"])
 
+    def test_valores_de_exemplo_sem_trocar(self):
+        # os que scripts/variaveis_producao.py deixa para a pessoa preencher
+        self.assertEqual(self.ids(URL_PUBLICA="https://TROQUE.up.railway.app"), ["mensalize.E010"])
+        self.assertEqual(self.ids(CONTROLADOR="TROQUE: Nome Sobrenome"), ["mensalize.E010"])
+        self.assertEqual(self.ids(CONTATO_EMAIL="TROQUE@seudominio.com.br"), ["mensalize.E010"])
+        self.assertEqual(self.ids(DEFAULT_FROM_EMAIL="Mensalize <TROQUE@x.com.br>"), ["mensalize.E010"])
+        smtp = {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {"host": "smtp-relay.brevo.com", "username": "TROQUE_USUARIO", "password": "TROQUE_SENHA"},
+        }
+        self.assertEqual(self.ids(MAILERS={"default": smtp}), ["mensalize.E010"])
+
     def test_admin_no_endereco_padrao_so_informa(self):
         self.assertEqual(self.ids(ADMIN_URL="admin/"), ["mensalize.I001"])
 

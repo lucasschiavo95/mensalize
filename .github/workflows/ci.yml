@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
+          python-version-file: .python-version
           cache: pip
       - name: Cache do executável do Tailwind
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -60,14 +60,14 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: Testes
         run: python manage.py test
-      # Os mesmos passos do deploy (docs/producao.md), com uma configuração de produção de mentira
-      - name: Configuração de produção passa no check --deploy
+      # Sobe o sistema como na hospedagem (docs/deploy.md), com uma configuração de
+      # produção de mentira: o gunicorn.conf.py roda collectstatic, check --deploy e migrate
+      - name: Sistema sobe com a configuração de produção
         env:
           DEBUG: "False"
           SECRET_KEY: ci-${{ github.run_id }}-uma-chave-longa-e-aleatoria-o-bastante-para-o-django
           HTTPS: "True"
           HSTS_SEGUNDOS: "31536000"
-          ALLOWED_HOSTS: mensalize.exemplo.com
           URL_PUBLICA: https://mensalize.exemplo.com
           ADMIN_URL: painel-ci/
           EMAIL_URL: smtp+tls://usuario:senha@smtp.exemplo.com:587
@@ -75,9 +75,18 @@ jobs:
           STATIC_COMPRIMIDO: "True"
           CONTROLADOR: Mensalize CI
           CONTATO_EMAIL: contato@exemplo.com
+          PORT: "8000"
         run: |
           export CHAVE_CRIPTOGRAFIA="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
-          python manage.py collectstatic --noinput -v 0
-          python manage.py migrate --noinput -v 0
-          python manage.py check --deploy --fail-level WARNING
+          gunicorn > gunicorn.log 2>&1 &
+          pid=$!
+          no_ar=""
+          for i in $(seq 60); do
+            if curl -sf -o /dev/null -H "Host: mensalize.exemplo.com" -H "X-Forwarded-Proto: https" http://127.0.0.1:8000/entrar/; then no_ar=1; break; fi
+            kill -0 $pid 2>/dev/null || break  # não subiu: o log abaixo diz por quê
+            sleep 1
+          done
+          kill $pid 2>/dev/null || true
+          cat gunicorn.log
+          test -n "$no_ar"
           python manage.py rotina
