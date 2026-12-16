@@ -62,3 +62,23 @@ class DaOrganizacao(models.Model):
 
     class Meta:
         abstract = True
+
+
+# Data da versão atual dos termos de uso e da política de privacidade. Ao mudar
+# o texto de templates/legal/, atualize esta data: o aceite guarda a versão.
+TERMOS_VERSAO = "2026-12-16"
+
+
+class AceiteTermos(models.Model):
+    """Registro de que a pessoa aceitou os termos e a política de privacidade, e qual versão."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="aceites_termos")
+    versao = models.CharField(max_length=10)
+    aceito_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "aceite dos termos"
+        verbose_name_plural = "aceites dos termos"
+
+    def __str__(self):
+        return f"{self.usuario}, versão {self.versao}"

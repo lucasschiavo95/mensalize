@@ -55,6 +55,8 @@ vez `python manage.py createsuperuser` no terminal da plataforma.
 | `CHAVE_CRIPTOGRAFIA` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
 | `EMAIL_URL` | SMTP, ex.: `smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587` |
 | `EMAIL_REMETENTE` | ex.: `Mensalize <nao-responda@seudominio.com.br>` |
+| `CONTROLADOR` | quem opera o Mensalize, ex.: `Nome Sobrenome, CPF 000.000.000-00` ou razão social e CNPJ |
+| `CONTATO_EMAIL` | e-mail para dúvidas e pedidos sobre dados (aparece nos termos e na privacidade) |
 | `MERCADOPAGO_*` | veja [mercadopago.md](mercadopago.md) |
 
 **Guarde a `CHAVE_CRIPTOGRAFIA`.** Os tokens do Mercado Pago ficam criptografados

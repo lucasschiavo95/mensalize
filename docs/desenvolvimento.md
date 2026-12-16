@@ -55,6 +55,8 @@ com versões novas das dependências.
 - `apps/financeiro`: Cobranca, EventoWebhook, Notificacao, ContaMercadoPago; geração de
   cobranças e Pix (`services.py`), lembretes (`lembretes.py`) e o comando `rotina`
 - `apps/financeiro/gateways`: interface comum (`base.py`) e Mercado Pago (`mercadopago.py`)
+- `templates/legal/`: termos de uso e política de privacidade; `templates/organizacoes/inicio.html`:
+  página inicial pública
 - `config/checks.py`: verificações de produção (`check --deploy`)
 
 ## Decisões
@@ -84,3 +86,6 @@ com versões novas das dependências.
 - **Listas paginadas com ordem total:** o desempate pela chave impede item repetido ou
   sumido entre páginas.
 - **Gateway atrás de uma interface:** adicionar outro não muda o resto do sistema.
+- **Aceite dos termos com versão:** o cadastro grava `AceiteTermos` com a versão vigente
+  (`TERMOS_VERSAO`, em `apps/organizacoes/models.py`). Ao mudar o texto de `templates/legal/`,
+  atualize essa data. Os textos são um modelo: revise com um advogado antes de ter clientes.

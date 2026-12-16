@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Mensalize · mensalidades cobradas no automático{% endblock %}
+{% block content %}
+<header class="flex items-center justify-between mb-12">
+  <span class="text-lg font-semibold">Mensalize</span>
+  <a href="{% url 'login' %}" class="text-sm text-gray-600 hover:text-black">Entrar</a>
+</header>
+
+<section class="text-center max-w-2xl mx-auto">
+  <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Mensalidade cobrada no automático</h1>
+  <p class="mt-4 text-lg text-gray-600">
+    Para quem cobra mensalidade de alunos: o Mensalize gera a cobrança de cada um todo mês,
+    manda o link do Pix e dá baixa sozinho quando o pagamento cai.
+  </p>
+  <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+    <a href="{% url 'cadastro' %}" class="bg-black text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
+    <a href="{% url 'login' %}" class="border border-gray-300 bg-white rounded-lg px-6 py-3">Já tenho conta</a>
+  </div>
+</section>
+
+<img src="{% static 'img/painel.png' %}" width="1200" height="760"
+     alt="Painel do Mensalize com o resumo do mês, cobranças em atraso e próximos vencimentos"
+     class="mt-14 w-full h-auto rounded-xl shadow-lg border border-gray-200">
+
+<section class="mt-20">
+  <h2 class="text-2xl font-semibold text-center mb-8">Como funciona</h2>
+  <ol class="grid sm:grid-cols-3 gap-4">
+    <li class="bg-white p-5 rounded-xl shadow-sm">
+      <p class="text-sm font-semibold text-gray-400">1</p>
+      <p class="font-semibold mt-1">Cadastre alunos e planos</p>
+      <p class="text-sm text-gray-600 mt-1">Valor, desconto e dia do vencimento de cada um.</p>
+    </li>
+    <li class="bg-white p-5 rounded-xl shadow-sm">
+      <p class="text-sm font-semibold text-gray-400">2</p>
+      <p class="font-semibold mt-1">A cobrança sai sozinha</p>
+      <p class="text-sm text-gray-600 mt-1">Todo mês, com o link do Pix para mandar no WhatsApp e lembretes por e-mail.</p>
+    </li>
+    <li class="bg-white p-5 rounded-xl shadow-sm">
+      <p class="text-sm font-semibold text-gray-400">3</p>
+      <p class="font-semibold mt-1">Pagou, deu baixa</p>
+      <p class="text-sm text-gray-600 mt-1">O Mercado Pago confirma e a cobrança fica paga, sem você conferir extrato.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="mt-20 grid md:grid-cols-2 gap-10 items-center">
+  <div>
+    <h2 class="text-2xl font-semibold mb-4">Menos tempo cobrando, mais tempo dando aula</h2>
+    <ul class="space-y-3 text-gray-700">
+      <li><strong>Quem está em atraso, num olhar.</strong> O painel mostra o recebido no mês, o que falta e quem deve.</li>
+      <li><strong>O dinheiro cai na sua conta.</strong> O Pix é gerado na sua conta do Mercado Pago; o Mensalize não toca no dinheiro.</li>
+      <li><strong>Lembretes sem constrangimento.</strong> E-mail antes do vencimento, no dia e depois, só para quem ainda não pagou.</li>
+      <li><strong>Pagou em dinheiro?</strong> Dê baixa manual em um clique (e desfaça, se errar).</li>
+      <li><strong>Funciona no celular</strong>, para você e para quem paga.</li>
+    </ul>
+  </div>
+  <img src="{% static 'img/pix-celular.png' %}" width="390" height="844" loading="lazy"
+       alt="Página de pagamento por Pix que o aluno abre no celular"
+       class="mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
+</section>
+
+<section class="mt-20 max-w-2xl mx-auto">
+  <h2 class="text-2xl font-semibold text-center mb-6">Perguntas frequentes</h2>
+  <div class="space-y-3">
+    <details class="bg-white p-4 rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer">O dinheiro passa pelo Mensalize?</summary>
+      <p class="text-sm text-gray-600 mt-2">Não. O Pix é gerado na sua própria conta do Mercado Pago e o dinheiro cai direto nela.</p>
+    </details>
+    <details class="bg-white p-4 rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer">Preciso ter conta no Mercado Pago?</summary>
+      <p class="text-sm text-gray-600 mt-2">Só para o Pix com baixa automática. Sem ela, você usa o controle de cobranças, o link para o WhatsApp e a baixa manual.</p>
+    </details>
+    <details class="bg-white p-4 rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer">Tem tarifa no Pix?</summary>
+      <p class="text-sm text-gray-600 mt-2">Quem cobra a tarifa do Pix recebido é o Mercado Pago, conforme o seu contrato com ele. Confira no app do Mercado Pago.</p>
+    </details>
+    <details class="bg-white p-4 rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer">E os dados dos meus alunos?</summary>
+      <p class="text-sm text-gray-600 mt-2">Cada negócio só enxerga os próprios dados, o acesso é por conexão segura e nada é usado para propaganda. Veja a <a href="{% url 'privacidade' %}" class="underline">política de privacidade</a>.</p>
+    </details>
+  </div>
+</section>
+
+<section class="mt-20 mb-8 text-center bg-white rounded-xl shadow-sm p-8">
+  <h2 class="text-2xl font-semibold">Comece agora</h2>
+  <p class="text-gray-600 mt-2">Cadastre seus alunos em poucos minutos.</p>
+  <a href="{% url 'cadastro' %}" class="inline-block mt-6 bg-black text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
+</section>
+{% endblock %}

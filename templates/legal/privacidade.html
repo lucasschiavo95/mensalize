@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Política de privacidade · Mensalize{% endblock %}
+{% block content %}
+<article class="texto-legal max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-xl shadow-sm">
+  <h1 class="text-2xl font-semibold">Política de privacidade</h1>
+  <p class="text-gray-500">Última atualização: {{ versao|date:"j \d\e F \d\e Y"|lower }}</p>
+
+  <p>Esta política explica quais dados o Mensalize guarda, para quê, com quem eles são
+    compartilhados e como você exerce seus direitos, conforme a Lei Geral de Proteção de
+    Dados (Lei 13.709/2018, LGPD).</p>
+
+  <h2>Quem somos</h2>
+  <p>O Mensalize é operado por <strong>{{ controlador|default:"(a definir)" }}</strong>.
+    Para qualquer assunto sobre seus dados, escreva para
+    {% if contato_email %}<a href="mailto:{{ contato_email }}">{{ contato_email }}</a>{% else %}(a definir){% endif %}.</p>
+
+  <h2>Dois tipos de dados, dois papéis</h2>
+  <ul>
+    <li><strong>Dados de quem usa o Mensalize</strong> (o dono do negócio e sua equipe):
+      o Mensalize decide como tratá-los e é o <em>controlador</em> desses dados.</li>
+    <li><strong>Dados dos alunos e responsáveis</strong>, cadastrados pelo negócio: quem
+      decide sobre eles é o negócio, que é o <em>controlador</em>. O Mensalize trata esses
+      dados apenas em nome do negócio e segundo as instruções dele, como <em>operador</em>.
+      Se você é aluno ou responsável, fale primeiro com o negócio onde está matriculado.</li>
+  </ul>
+
+  <h2>Quais dados guardamos</h2>
+  <ul>
+    <li><strong>Conta:</strong> nome de usuário, e-mail, senha (guardada de forma
+      irreversível, nunca em texto) e o nome do negócio.</li>
+    <li><strong>Alunos e responsáveis:</strong> nome, telefone e e-mail do aluno e do
+      responsável financeiro, plano, valor, desconto e dia de vencimento.</li>
+    <li><strong>Cobranças:</strong> valores, vencimentos, situação do pagamento, data em
+      que foi pago e a forma (Pix ou baixa manual), e os lembretes enviados.</li>
+    <li><strong>Mercado Pago:</strong> se o negócio conectar a conta dele, guardamos o
+      identificador da conta e as chaves de acesso, criptografadas.</li>
+    <li><strong>Registros técnicos:</strong> data, hora e endereço IP de acessos, para
+      segurança e para cumprir o Marco Civil da Internet (Lei 12.965/2014).</li>
+  </ul>
+  <p>Não pedimos CPF, documentos nem dados bancários dos alunos.</p>
+
+  <h2>Para que usamos</h2>
+  <ul>
+    <li>Prestar o serviço: gerar as cobranças, os códigos Pix, os links de pagamento e
+      os lembretes por e-mail (execução de contrato, art. 7º, V da LGPD).</li>
+    <li>Proteger as contas: limitar tentativas de senha e recuperar o acesso
+      (legítimo interesse, art. 7º, IX).</li>
+    <li>Cumprir obrigações legais, como guardar registros de acesso (art. 7º, II).</li>
+  </ul>
+  <p>Não vendemos dados, não usamos para publicidade e não enviamos propaganda aos alunos.</p>
+
+  <h2>Com quem compartilhamos</h2>
+  <ul>
+    <li><strong>Mercado Pago:</strong> para gerar o Pix, recebe o valor, a descrição da
+      cobrança e o e-mail de quem paga. O pagamento acontece no Mercado Pago, segundo a
+      política de privacidade dele.</li>
+    <li><strong>Serviço de envio de e-mail:</strong> recebe o endereço e o texto dos
+      lembretes e das mensagens de recuperação de senha.</li>
+    <li><strong>Hospedagem:</strong> os servidores e o banco de dados ficam num provedor
+      de nuvem, que pode estar fora do Brasil. Nesse caso, a transferência segue o art. 33
+      da LGPD, com provedores que oferecem proteção adequada.</li>
+    <li><strong>Autoridades:</strong> quando a lei ou uma ordem judicial exigir.</li>
+  </ul>
+
+  <h2>Cookies</h2>
+  <p>Usamos apenas cookies necessários para o funcionamento: manter você conectado e
+    proteger os formulários. Não usamos cookies de publicidade nem de análise de
+    terceiros.</p>
+
+  <h2>Por quanto tempo</h2>
+  <p>Os dados ficam guardados enquanto a conta estiver ativa. Quando a conta é
+    encerrada, apagamos os dados em até 30 dias, exceto o que a lei mandar guardar por
+    mais tempo (como os registros de acesso, por 6 meses). Para apagar de vez os dados de
+    um aluno antes disso, o negócio pede pelo e-mail de contato, e apagamos em até 30 dias.</p>
+
+  <h2>Segurança</h2>
+  <p>Todo o acesso é feito por conexão segura (HTTPS). As senhas são guardadas de forma
+    irreversível, as chaves do Mercado Pago são criptografadas, e cada negócio só enxerga
+    os próprios dados. Se acontecer um incidente de segurança que possa trazer risco aos
+    titulares, avisaremos os afetados e a ANPD, como manda a lei.</p>
+
+  <h2>Seus direitos</h2>
+  <p>Você pode pedir, a qualquer momento: confirmação de que tratamos seus dados, acesso a
+    eles, correção, anonimização, bloqueio ou eliminação do que for desnecessário,
+    portabilidade, informação sobre com quem compartilhamos e o encerramento da conta
+    com exclusão dos dados (art. 18 da LGPD). Escreva para
+    {% if contato_email %}<a href="mailto:{{ contato_email }}">{{ contato_email }}</a>{% else %}o e-mail acima{% endif %}:
+    respondemos em até 15 dias. Pedidos sobre dados de alunos são encaminhados ao negócio
+    responsável. Você também pode reclamar à Autoridade Nacional de Proteção de Dados
+    (ANPD).</p>
+
+  <h2>Crianças e adolescentes</h2>
+  <p>Quando o aluno é menor de idade, cabe ao negócio ter o consentimento do responsável
+    para cadastrar os dados, como exige o art. 14 da LGPD. Os e-mails de cobrança são
+    enviados preferencialmente ao responsável financeiro.</p>
+
+  <h2>Mudanças nesta política</h2>
+  <p>Se esta política mudar, a data no topo é atualizada e, se a mudança for importante,
+    avisamos por e-mail os donos de conta.</p>
+</article>
+{% endblock %}

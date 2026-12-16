@@ -95,6 +95,17 @@ def verificar_producao(app_configs, **kwargs):
             )
         )
 
+    if not settings.CONTROLADOR or not settings.CONTATO_EMAIL:
+        erros.append(
+            Error(
+                "CONTROLADOR e CONTATO_EMAIL precisam estar definidos.",
+                hint="Eles aparecem nos termos de uso e na política de privacidade: a LGPD exige "
+                "dizer quem trata os dados e como falar com essa pessoa. "
+                'Ex.: CONTROLADOR="Nome Sobrenome, CPF 000.000.000-00" e CONTATO_EMAIL=contato@seudominio.com.br',
+                id="mensalize.E009",
+            )
+        )
+
     if settings.ADMIN_URL == "admin/":
         erros.append(
             Info(

@@ -3,7 +3,15 @@
 <div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm">
   <h1 class="text-xl font-semibold mb-4">Criar conta</h1>
   <form method="post">{% csrf_token %}
-    {{ form.as_div }}
+    {{ form.non_field_errors }}
+    {% for field in form %}{% if field.name != "aceite" %}<div>{{ field.as_field_group }}</div>{% endif %}{% endfor %}
+    {# Caixa antes do texto, que tem os links para os termos e a privacidade #}
+    <div>
+      {{ form.aceite.errors }}
+      <label class="flex items-start gap-2" for="{{ form.aceite.id_for_label }}">
+        {{ form.aceite }}<span>{{ form.aceite.label }}</span>
+      </label>
+    </div>
     <button class="w-full bg-black text-white rounded-lg py-2">Criar conta</button>
   </form>
 </div>

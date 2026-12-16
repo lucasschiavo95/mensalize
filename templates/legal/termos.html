@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Termos de uso · Mensalize{% endblock %}
+{% block content %}
+<article class="texto-legal max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-xl shadow-sm">
+  <h1 class="text-2xl font-semibold">Termos de uso</h1>
+  <p class="text-gray-500">Última atualização: {{ versao|date:"j \d\e F \d\e Y"|lower }}</p>
+
+  <p>Estes termos valem entre você, que cria uma conta para o seu negócio, e
+    <strong>{{ controlador|default:"(a definir)" }}</strong>, que opera o Mensalize. Ao
+    criar a conta, você concorda com eles e com a
+    <a href="{% url 'privacidade' %}">política de privacidade</a>.</p>
+
+  <h2>1. O que é o Mensalize</h2>
+  <p>Um sistema para organizar e cobrar mensalidades de alunos: cadastro de alunos e
+    planos, geração das cobranças todo mês, links de pagamento por Pix, lembretes por
+    e-mail e controle do que foi pago.</p>
+
+  <h2>2. Sua conta</h2>
+  <ul>
+    <li>Para criar uma conta você precisa ser maior de 18 anos ou agir em nome de uma
+      empresa.</li>
+    <li>Mantenha seus dados corretos e sua senha em segredo. O que for feito com a sua
+      conta é de sua responsabilidade.</li>
+    <li>Se perceber um acesso que não foi seu, troque a senha e nos avise.</li>
+  </ul>
+
+  <h2>3. Seus alunos e os dados deles</h2>
+  <ul>
+    <li>Você é o responsável (controlador, na LGPD) pelos dados dos alunos e responsáveis
+      que cadastra: precisa ter uma base legal para isso, como o contrato de matrícula, e
+      informar seus alunos de que usa o Mensalize para as cobranças.</li>
+    <li>Se cadastrar alunos menores de idade, precisa do consentimento do responsável
+      legal.</li>
+    <li>Os valores, descontos e datas cobrados e a relação com cada aluno (contrato,
+      reajustes, cancelamentos, devoluções) são de sua responsabilidade.</li>
+  </ul>
+
+  <h2>4. Pagamentos</h2>
+  <ul>
+    <li>O Mensalize <strong>não recebe nem guarda dinheiro</strong>. Os pagamentos por Pix
+      são feitos pelo Mercado Pago, direto na conta do Mercado Pago que você conectar.</li>
+    <li>O uso do Mercado Pago segue os termos e as tarifas dele, combinados entre você e o
+      Mercado Pago.</li>
+    <li>A baixa automática depende do aviso de pagamento do Mercado Pago. Em caso de
+      dúvida, vale o extrato da sua conta.</li>
+    <li>Baixas manuais (dinheiro, transferência) são registradas por você.</li>
+  </ul>
+
+  <h2>5. Preço</h2>
+  <p>Hoje o Mensalize é gratuito. Se passar a ser pago, avisaremos por e-mail com pelo
+    menos 30 dias de antecedência, e você poderá encerrar a conta antes sem nenhum
+    custo.</p>
+
+  <h2>6. Uso não permitido</h2>
+  <p>Não é permitido usar o Mensalize para cobranças que você não tem direito de fazer,
+    para enviar mensagens indesejadas, para fraudes, ou tentar acessar dados de outros
+    negócios ou atrapalhar o funcionamento do sistema. Nesses casos, podemos suspender
+    a conta.</p>
+
+  <h2>7. Disponibilidade e responsabilidade</h2>
+  <ul>
+    <li>Trabalhamos para manter o sistema no ar e os dados seguros, mas ele pode ficar
+      fora do ar por manutenção ou falhas, inclusive de serviços de terceiros como o
+      Mercado Pago, o envio de e-mail e a hospedagem.</li>
+    <li>Na medida permitida pela lei, não respondemos por prejuízos indiretos, como
+      lucros cessantes, nem por falhas de terceiros. Confira periodicamente as
+      cobranças em aberto.</li>
+  </ul>
+
+  <h2>8. Encerramento</h2>
+  <p>Você pode encerrar a conta quando quiser, pedindo pelo e-mail de contato. Os dados
+    são apagados como descrito na política de privacidade. Antes, se quiser, enviamos
+    uma cópia dos seus dados.</p>
+
+  <h2>9. Mudanças nestes termos</h2>
+  <p>Se estes termos mudarem, a data no topo é atualizada e, se a mudança for
+    importante, avisamos por e-mail. Continuar usando o Mensalize depois do aviso
+    significa concordar com a nova versão.</p>
+
+  <h2>10. Lei e contato</h2>
+  <p>Estes termos seguem a lei brasileira. Dúvidas:
+    {% if contato_email %}<a href="mailto:{{ contato_email }}">{{ contato_email }}</a>{% else %}(a definir){% endif %}.</p>
+</article>
+{% endblock %}

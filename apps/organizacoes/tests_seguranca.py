@@ -70,6 +70,8 @@ PRODUCAO = dict(
     MERCADOPAGO_WEBHOOK_SECRET="s",
     MAILERS={"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend"}},
     DEFAULT_FROM_EMAIL="Mensalize <nao-responda@m.exemplo.com>",
+    CONTROLADOR="Fulano de Tal, CPF 000.000.000-00",
+    CONTATO_EMAIL="contato@m.exemplo.com",
 )
 
 
@@ -110,6 +112,10 @@ class VerificacoesDeProducaoTest(TestCase):
 
     def test_remetente_padrao(self):
         self.assertEqual(self.ids(DEFAULT_FROM_EMAIL="Mensalize <nao-responda@localhost>"), ["mensalize.E008"])
+
+    def test_sem_controlador_ou_contato(self):
+        self.assertEqual(self.ids(CONTROLADOR=""), ["mensalize.E009"])
+        self.assertEqual(self.ids(CONTATO_EMAIL=""), ["mensalize.E009"])
 
     def test_admin_no_endereco_padrao_so_informa(self):
         self.assertEqual(self.ids(ADMIN_URL="admin/"), ["mensalize.I001"])

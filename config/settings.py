@@ -184,6 +184,12 @@ MERCADOPAGO_CLIENT_ID = env("MERCADOPAGO_CLIENT_ID", default="")
 MERCADOPAGO_CLIENT_SECRET = env("MERCADOPAGO_CLIENT_SECRET", default="")
 MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
 
+# Termos de uso e política de privacidade (páginas /termos/ e /privacidade/).
+# Quem opera o Mensalize: nome ou razão social e CPF/CNPJ (a LGPD exige que o
+# titular saiba quem trata os dados dele), e um e-mail para pedidos e dúvidas.
+CONTROLADOR = env("CONTROLADOR", default="")
+CONTATO_EMAIL = env("CONTATO_EMAIL", default="")
+
 # Listas (alunos, cobranças, histórico do aluno): itens por página
 ITENS_POR_PAGINA = env.int("ITENS_POR_PAGINA", default=30)
 

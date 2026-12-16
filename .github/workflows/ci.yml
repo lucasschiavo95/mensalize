@@ -73,6 +73,8 @@ jobs:
           EMAIL_URL: smtp+tls://usuario:senha@smtp.exemplo.com:587
           EMAIL_REMETENTE: Mensalize <nao-responda@exemplo.com>
           STATIC_COMPRIMIDO: "True"
+          CONTROLADOR: Mensalize CI
+          CONTATO_EMAIL: contato@exemplo.com
         run: |
           export CHAVE_CRIPTOGRAFIA="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
           python manage.py collectstatic --noinput -v 0

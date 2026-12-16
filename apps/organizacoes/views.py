@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -12,7 +14,7 @@ from apps.financeiro.models import Cobranca, ContaMercadoPago
 
 from .decorators import requer_organizacao
 from .forms import CadastroForm, OnboardingForm
-from .models import Membro, Organizacao
+from .models import TERMOS_VERSAO, Membro, Organizacao
 from .seguranca import limpar_falhas, login_bloqueado, pode_pedir_nova_senha
 
 
@@ -91,6 +93,32 @@ def onboarding(request):
         Membro.objects.create(organizacao=org, usuario=request.user, papel=Membro.Papel.DONO)
         return redirect("dashboard")
     return render(request, "organizacoes/onboarding.html", {"form": form})
+
+
+def inicio(request):
+    """Página inicial: apresentação para quem não está logado; painel para quem está."""
+    if not request.user.is_authenticated:
+        return render(request, "organizacoes/inicio.html")
+    return dashboard(request)
+
+
+def _pagina_legal(template):
+    def view(request):
+        return render(
+            request,
+            template,
+            {
+                "controlador": settings.CONTROLADOR,
+                "contato_email": settings.CONTATO_EMAIL,
+                "versao": date.fromisoformat(TERMOS_VERSAO),
+            },
+        )
+
+    return view
+
+
+termos = _pagina_legal("legal/termos.html")
+privacidade = _pagina_legal("legal/privacidade.html")
 
 
 @requer_organizacao
