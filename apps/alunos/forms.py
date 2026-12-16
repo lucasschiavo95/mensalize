@@ -16,6 +16,7 @@ class AlunoForm(forms.ModelForm):
         model = Aluno
         fields = ["nome", "telefone", "email", "responsavel_nome", "responsavel_telefone", "responsavel_email", "ativo"]
         help_texts = {"responsavel_email": "Usado no Pix. Se vazio, usa o e-mail do aluno."}
+        labels = {"email": "E-mail"}
 
 
 class PlanoForm(forms.ModelForm):

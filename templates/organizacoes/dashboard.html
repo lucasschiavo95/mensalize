@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load dinheiro %}
 {% block content %}
-{% if not tem_mercadopago %}
+{% if convidar_mercadopago %}
 <a href="{% url 'configuracoes' %}" class="block mb-6 rounded-xl bg-sky-50 text-sky-900 px-4 py-3 text-sm">
   <strong>Receba por Pix automaticamente:</strong> conecte sua conta do Mercado Pago. As cobranças passam a sair com QR Code e a baixa é automática. →
 </a>

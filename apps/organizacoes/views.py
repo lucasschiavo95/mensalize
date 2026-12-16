@@ -153,6 +153,7 @@ def dashboard(request):
             "resumo": resumo,
             "vencidas": vencidas[:10],
             "proximas": proximas,
-            "tem_mercadopago": ContaMercadoPago.objects.filter(organizacao=request.organizacao).exists(),
+            "convidar_mercadopago": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
+            and not ContaMercadoPago.objects.filter(organizacao=request.organizacao).exists(),
         },
     )

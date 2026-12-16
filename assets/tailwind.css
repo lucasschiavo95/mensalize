@@ -49,7 +49,7 @@ form .helptext ul {
 
 /* Caixa de aceite do cadastro, alinhada com a primeira linha do texto */
 form label > input[type=checkbox] {
-  margin-top: 0.2rem;
+  margin-top: 0.1rem;
   flex-shrink: 0;
 }
 
@@ -70,4 +70,32 @@ form label > input[type=checkbox] {
 }
 .texto-legal a {
   @apply underline;
+}
+
+/* Botões de ação pequenos (cobranças, matrículas, planos). Altura mínima de 36px:
+   dá para acertar com o dedo no celular sem tocar no botão do lado. */
+@layer components {
+  .acao {
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50;
+  }
+  .acao-principal {
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg bg-black px-3 text-sm text-white hover:bg-gray-800;
+  }
+  .acao-perigo {
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-red-700 hover:bg-red-50;
+  }
+  .acao-discreta {
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-gray-500 hover:bg-gray-100;
+  }
+}
+
+/* Caixas de seleção maiores (o padrão do navegador tem 13px) */
+form input[type=checkbox] {
+  width: 1.25rem;
+  height: 1.25rem;
+  vertical-align: middle;
+  accent-color: #000;
+}
+form label + input[type=checkbox] {
+  margin-left: 0.5rem;
 }

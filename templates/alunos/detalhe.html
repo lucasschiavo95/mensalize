@@ -3,7 +3,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-1">
   <h1 class="text-2xl font-semibold">{{ aluno.nome }}{% if not aluno.ativo %} <span class="align-middle text-xs font-normal bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}</h1>
-  <a href="{% url 'aluno_editar' aluno.pk %}" class="text-sm underline">Editar</a>
+  <a href="{% url 'aluno_editar' aluno.pk %}" class="acao">Editar</a>
 </div>
 <p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
 
@@ -29,14 +29,14 @@
             <span class="{% if m.status == 'ativa' %}text-green-700{% elif m.status == 'pausada' %}text-amber-700{% else %}text-gray-400{% endif %}">{{ m.get_status_display }}</span>
           </span>
           {% if m.status != "encerrada" %}
-          <span class="flex gap-3">
-            <a href="{% url 'matricula_editar' m.pk %}" class="underline text-gray-700">Editar</a>
+          <span class="flex flex-wrap gap-2">
+            <a href="{% url 'matricula_editar' m.pk %}" class="acao">Editar</a>
             {% if m.status == "ativa" %}
-              <form method="post" action="{% url 'matricula_acao' m.pk 'pausar' %}">{% csrf_token %}<button class="underline text-gray-700">Pausar</button></form>
+              <form method="post" action="{% url 'matricula_acao' m.pk 'pausar' %}">{% csrf_token %}<button class="acao">Pausar</button></form>
             {% else %}
-              <form method="post" action="{% url 'matricula_acao' m.pk 'reativar' %}">{% csrf_token %}<button class="underline text-gray-700">Reativar</button></form>
+              <form method="post" action="{% url 'matricula_acao' m.pk 'reativar' %}">{% csrf_token %}<button class="acao">Reativar</button></form>
             {% endif %}
-            <form method="post" action="{% url 'matricula_acao' m.pk 'encerrar' %}" onsubmit="return confirm('Encerrar a matrícula em {{ m.plano|escapejs }}? Ela para de gerar cobranças e não pode ser reaberta.')">{% csrf_token %}<button class="underline text-red-700">Encerrar</button></form>
+            <form method="post" action="{% url 'matricula_acao' m.pk 'encerrar' %}" onsubmit="return confirm('Encerrar a matrícula em {{ m.plano|escapejs }}? Ela para de gerar cobranças e não pode ser reaberta.')">{% csrf_token %}<button class="acao-perigo">Encerrar</button></form>
           </span>
           {% endif %}
         </div>
@@ -56,7 +56,8 @@
 <h2 id="historico" class="font-semibold mb-2 scroll-mt-4">Histórico de cobranças</h2>
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
 <table class="w-full text-sm">
-  <thead class="text-left text-gray-500"><tr>
+  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de sm #}
+  <thead class="hidden sm:table-header-group text-left text-gray-500"><tr>
     <th class="p-3">Mês</th>
     <th class="p-3 hidden sm:table-cell">Vencimento</th>
     <th class="p-3">Valor</th>

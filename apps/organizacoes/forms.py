@@ -8,7 +8,7 @@ from .models import TERMOS_VERSAO, AceiteTermos
 
 
 class CadastroForm(UserCreationForm):
-    email = forms.EmailField(required=True)
+    email = forms.EmailField(label="E-mail", required=True)
     aceite = forms.BooleanField(
         required=True,
         error_messages={"required": "Para criar a conta, aceite os termos de uso e a política de privacidade."},

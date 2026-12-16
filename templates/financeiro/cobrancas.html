@@ -9,7 +9,8 @@
 </div>
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
 <table class="w-full text-sm">
-  <thead class="text-left text-gray-500"><tr>
+  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de sm #}
+  <thead class="hidden sm:table-header-group text-left text-gray-500"><tr>
     <th class="p-3">Aluno</th>
     <th class="p-3 hidden sm:table-cell">Vencimento</th>
     <th class="p-3">Valor</th>
