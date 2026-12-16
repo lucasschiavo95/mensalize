@@ -202,8 +202,28 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"simples": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simples"}},
-    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "filters": {"so_em_producao": {"()": "django.utils.log.RequireDebugFalse"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simples"},
+        # Erros (ERROR ou pior) também vão por e-mail para ADMINS; veja config/avisos.py
+        "aviso_email": {
+            "class": "config.avisos.AvisoDeErroPorEmail",
+            "level": "ERROR",
+            "filters": ["so_em_producao"],
+        },
+    },
+    "root": {"handlers": ["console", "aviso_email"], "level": LOG_LEVEL},
     # Sem isso, em produção (DEBUG=False) os erros 500 não aparecem em lugar nenhum
-    "loggers": {"django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}},
+    "loggers": {"django": {"handlers": ["console", "aviso_email"], "level": LOG_LEVEL, "propagate": False}},
 }
+
+# ------------------------------------------------------------------ Aviso de erros
+# Em produção, cada erro (página com erro 500, falha na rotina, token do Mercado
+# Pago que não renovou) manda um e-mail com os detalhes para estes endereços.
+# Vazio = vai para o CONTATO_EMAIL. O mesmo erro avisa no máximo 1 vez a cada 10 min.
+# Para testar: python manage.py testar_aviso_erro
+ADMINS = env.list("AVISO_ERROS_EMAIL", default=[]) or ([CONTATO_EMAIL] if CONTATO_EMAIL else [])
+SERVER_EMAIL = DEFAULT_FROM_EMAIL  # remetente dos avisos (o padrão, root@localhost, é recusado pelos SMTPs)
+EMAIL_SUBJECT_PREFIX = "[Mensalize] "
+# Esconde no relatório de erro também as configurações secretas com nome em português
+DEFAULT_EXCEPTION_REPORTER_FILTER = "config.avisos.FiltroDeSegredos"

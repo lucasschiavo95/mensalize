@@ -17,6 +17,7 @@ Crie a `.venv` antes de abrir o projeto (ou rode **Python: Select Interpreter** 
     python manage.py rotina               # cobranças, Pix, lembretes, webhooks pendentes e tokens
     python manage.py criar_demo           # dados de demonstração (só com DEBUG=True)
     python manage.py testar_mercadopago   # testa a integração contra a API real (docs/mercadopago.md)
+    python manage.py testar_aviso_erro    # manda um e-mail de teste para quem recebe os avisos de erro
 
 Para testar no PostgreSQL em vez do SQLite, defina `DATABASE_URL` no `.env`.
 
@@ -57,7 +58,7 @@ com versões novas das dependências.
 - `apps/financeiro/gateways`: interface comum (`base.py`) e Mercado Pago (`mercadopago.py`)
 - `templates/legal/`: termos de uso e política de privacidade; `templates/organizacoes/inicio.html`:
   página inicial pública
-- `config/checks.py`: verificações de produção (`check --deploy`)
+- `config/checks.py`: verificações de produção (`check --deploy`); `config/avisos.py`: aviso de erro por e-mail
 
 ## Decisões
 
@@ -70,6 +71,8 @@ com versões novas das dependências.
 - **Sem fila:** tudo o que é periódico está no comando `rotina`, agendado de hora em
   hora; o webhook é processado na hora e, se falhar, a rotina tenta de novo. Redis e
   Celery só valem a pena quando o volume pedir.
+- **Erros avisados por e-mail, sem serviço externo:** o `AdminEmailHandler` do Django, com
+  limite de 1 e-mail a cada 10 minutos por erro. Um Sentry só compensa com mais clientes.
 - **Baixa manual pode ser desfeita; pagamento do gateway, não** (`baixa_manual`).
   Estorno no Mercado Pago só reabre cobrança paga por Pix.
 - **Cancelar cobrança cancela o Pix antes.** Se já foi pago, recusa; se o pagamento

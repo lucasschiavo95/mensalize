@@ -69,10 +69,23 @@ Opcionais:
   HTTPS, suba para `31536000` (1 ano). Diminuir depois não desfaz para quem já acessou.
 - `PROXY_HTTPS=False`: só se o Gunicorn receber o HTTPS direto, sem proxy na
   frente (Render, Railway, Fly, Heroku e Nginx usam proxy).
+- `AVISO_ERROS_EMAIL`: quem recebe os avisos de erro (padrão: `CONTATO_EMAIL`).
 - `LOG_LEVEL`: `INFO` por padrão. Os logs vão para a saída padrão (a aba de logs da plataforma).
 - `DIAS_ANTECEDENCIA_COBRANCA` (7), `ITENS_POR_PAGINA` (30),
   `LEMBRETES_HORA_INICIO` e `LEMBRETES_HORA_FIM` (8 e 20),
   `LOGIN_MAX_TENTATIVAS` e `LOGIN_BLOQUEIO_MINUTOS` (5 e 15).
+
+## Avisos de erro
+
+Em produção, cada erro manda um e-mail com o que deu errado: página com erro 500,
+etapa da rotina que falhou, token do Mercado Pago que não renovou. Vai para o
+`CONTATO_EMAIL`, ou para outros endereços em `AVISO_ERROS_EMAIL` (separados por
+vírgula). O mesmo erro avisa no máximo uma vez a cada 10 minutos, e as
+configurações secretas aparecem mascaradas.
+
+Depois de configurar o e-mail, confira:
+
+    python manage.py testar_aviso_erro
 
 ## E-mail
 
