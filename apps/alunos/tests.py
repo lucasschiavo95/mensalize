@@ -85,7 +85,7 @@ class MatriculaEditarTest(TestCase):
         self.url = reverse("matricula_editar", args=[self.m.pk])
 
     def dados(self, **kw):
-        d = {"plano": self.m.plano_id, "dia_vencimento": 20, "desconto_centavos": 0, "fim": ""}
+        d = {"plano": self.m.plano_id, "dia_vencimento": 20, "desconto": "0", "fim": ""}
         d.update(kw)
         return d
 

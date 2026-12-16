@@ -5,6 +5,21 @@
 Cobrança recorrente para escolinhas, professores e personal trainers.
 Django 6 + HTMX + Tailwind, PostgreSQL e Celery/Redis.
 
+Todo mês o sistema gera as cobranças de cada aluno, manda o link de pagamento por
+Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
+
+![Painel com o resumo do mês, cobranças em atraso e próximos vencimentos](docs/img/painel.png)
+
+![Lista de cobranças com filtros, WhatsApp, baixa manual e cancelamento](docs/img/cobrancas.png)
+
+<p align="center">
+  <img src="docs/img/pix-celular.png" width="300" alt="Página de pagamento por Pix que o aluno abre no celular">
+  &nbsp;&nbsp;
+  <img src="docs/img/vencidas-celular.png" width="300" alt="Cobranças vencidas no celular">
+</p>
+
+<sub>Dados fictícios do comando `criar_demo`. O código Pix da imagem é de demonstração.</sub>
+
 ## Rodando com Docker
 
     cp .env.example .env
@@ -21,6 +36,7 @@ o endereço muda com `ADMIN_URL`).
     pip install -r requirements-dev.txt
     echo -e "SECRET_KEY=dev\nDEBUG=True" > .env
     python manage.py migrate
+    python manage.py criar_demo    # opcional: escolinha de exemplo (usuário demo, senha demo-mensalize)
     python manage.py runserver
 
 ## Windows
@@ -351,6 +367,7 @@ O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pe
 
 ## Comandos úteis
 
+    python manage.py criar_demo           # dados de demonstração (só com DEBUG=True)
     python manage.py gerar_cobrancas      # gera cobranças e Pix sem depender do Celery
     python manage.py enviar_lembretes     # envia os lembretes por e-mail devidos agora
     python manage.py testar_mercadopago   # testa a integração contra a API real (veja "Mercado Pago")
@@ -398,6 +415,7 @@ O CI falha se algum arquivo não estiver formatado ou tiver problema apontado pe
 - [x] Lint e formatação com Ruff
 - [x] Paginação das listas
 - [x] Deploy com Docker Compose (Caddy + HTTPS), backup e Sentry
+- [x] Prints no README e dados de demonstração (`criar_demo`)
 - [x] Tailwind compilado (em vez do CDN) para produção
 - [x] Recuperar e alterar senha
 - [x] Histórico de cobranças na página do aluno

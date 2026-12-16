@@ -1,6 +1,14 @@
+from decimal import Decimal
+
 from django import forms
+from django.utils import timezone
 
 from .models import Aluno, Matricula, Plano
+
+
+def em_reais(centavos: int) -> Decimal:
+    """1050 -> Decimal("10.50"): sempre com os dois decimais no campo do formulário."""
+    return Decimal(centavos).scaleb(-2)
 
 
 class AlunoForm(forms.ModelForm):
@@ -20,34 +28,62 @@ class PlanoForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
-            self.fields["valor"].initial = self.instance.valor_centavos / 100
+            self.fields["valor"].initial = em_reais(self.instance.valor_centavos)
 
     def save(self, commit=True):
         self.instance.valor_centavos = int(self.cleaned_data["valor"] * 100)
         return super().save(commit)
 
 
-class MatriculaForm(forms.ModelForm):
+class DescontoEmReaisMixin(forms.ModelForm):
+    """Desconto digitado em reais; guardado em centavos (como todo dinheiro do sistema)."""
+
+    desconto = forms.DecimalField(
+        label="Desconto mensal (R$)", max_digits=10, decimal_places=2, min_value=0, required=False, initial=0
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["desconto"].initial = em_reais(self.instance.desconto_centavos)
+
+    def clean(self):
+        dados = super().clean()
+        desconto = int((dados.get("desconto") or 0) * 100)
+        plano = dados.get("plano")
+        if plano and desconto > plano.valor_centavos:
+            self.add_error("desconto", "O desconto não pode ser maior que o valor do plano.")
+        self.instance.desconto_centavos = desconto
+        return dados
+
+
+LABELS_MATRICULA = {"dia_vencimento": "Dia do vencimento", "inicio": "Início"}
+
+
+class MatriculaForm(DescontoEmReaisMixin):
     class Meta:
         model = Matricula
-        fields = ["plano", "dia_vencimento", "desconto_centavos", "inicio"]
-        widgets = {"inicio": forms.DateInput(attrs={"type": "date"})}
-        labels = {"desconto_centavos": "Desconto (centavos)"}
+        fields = ["plano", "dia_vencimento", "desconto", "inicio"]
+        widgets = {"inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+        labels = LABELS_MATRICULA
+        help_texts = {"dia_vencimento": "De 1 a 28."}
 
     def __init__(self, *args, organizacao, **kwargs):
         super().__init__(*args, **kwargs)
         # Só deixa escolher planos da própria organização
         self.fields["plano"].queryset = Plano.objects.da(organizacao).filter(ativo=True)
+        self.fields["inicio"].initial = timezone.localdate  # o mais comum: começa hoje
 
 
-class MatriculaEditarForm(forms.ModelForm):
+class MatriculaEditarForm(DescontoEmReaisMixin):
     """Edição de matrícula: muda só as próximas cobranças, nunca as já geradas."""
 
     class Meta:
         model = Matricula
-        fields = ["plano", "dia_vencimento", "desconto_centavos", "fim"]
+        fields = ["plano", "dia_vencimento", "desconto", "fim"]
         widgets = {"fim": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
-        labels = {"desconto_centavos": "Desconto (centavos)", "fim": "Termina em (opcional)"}
+        labels = {**LABELS_MATRICULA, "fim": "Termina em (opcional)"}
+        help_texts = {"dia_vencimento": "De 1 a 28."}
 
     def __init__(self, *args, organizacao, **kwargs):
         super().__init__(*args, **kwargs)
