@@ -21,10 +21,10 @@
     </button>
     <p class="text-xs text-gray-500 mt-2">Abra o app do seu banco, escolha Pix &gt; Copia e cola (ou leia o QR Code).
       {% if c.pix_expira_em %}Válido até {{ c.pix_expira_em|date:"d/m/Y" }}.{% endif %}</p>
-    <p class="text-xs text-gray-400 mt-1">A confirmação aparece aqui depois do pagamento. Recarregue a página.</p>
+    <p class="text-xs text-gray-500 mt-1">A confirmação aparece aqui depois do pagamento. Recarregue a página.</p>
   {% else %}
     <p class="mt-6 text-sm text-gray-500">{{ erro_pix|default:"O código Pix ainda não está disponível." }}</p>
-    <p class="text-xs text-gray-400 mt-1">Se precisar, fale com {{ c.organizacao.nome }}.</p>
+    <p class="text-xs text-gray-500 mt-1">Se precisar, fale com {{ c.organizacao.nome }}.</p>
   {% endif %}
 </div>
 {% endblock %}

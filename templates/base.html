@@ -7,6 +7,7 @@
   {# CSS gerado por scripts/tailwind.py a partir de assets/tailwind.css; htmx 2.0.4 servido daqui mesmo #}
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body class="bg-gray-50 text-gray-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   {% if user.is_authenticated and request.organizacao %}
@@ -25,11 +26,11 @@
   {% endif %}
   <main class="max-w-5xl mx-auto px-4 py-6">
     {% for m in messages %}
-      <div class="mb-4 rounded-lg px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-800{% elif m.tags == 'info' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
+      <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-4 rounded-lg px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-800{% elif m.tags == 'info' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="max-w-5xl mx-auto px-4 pb-6 flex gap-4 text-xs text-gray-400">
+  <footer class="max-w-5xl mx-auto px-4 pb-6 flex gap-4 text-xs text-gray-500">
     <a href="{% url 'termos' %}" class="py-2 hover:text-gray-700">Termos de uso</a>
     <a href="{% url 'privacidade' %}" class="py-2 hover:text-gray-700">Privacidade</a>
   </footer>

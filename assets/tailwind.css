@@ -24,6 +24,15 @@ form select {
   padding: 0.5rem 0.75rem;
   margin-top: 0.25rem;
 }
+/* Indicador de foco bem visível. O :focus-within cobre o campo de data, em que o
+   Tab entra direto no dia/mês/ano e o :focus não marca o campo inteiro. */
+form input:focus,
+form input:focus-within,
+form select:focus,
+form textarea:focus {
+  outline: 2px solid #111827;
+  outline-offset: 1px;
+}
 form div {
   margin-bottom: 0.75rem;
 }

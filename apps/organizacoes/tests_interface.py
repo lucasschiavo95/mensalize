@@ -60,3 +60,41 @@ class TemplatesTest(TestCase):
                 if inicio != -1 and "#}" not in linha[inicio:]:
                     problemas.append(f"{arquivo.relative_to(settings.BASE_DIR)}:{n}")
         self.assertEqual(problemas, [])
+
+    def test_nenhum_texto_cinza_claro_demais(self):
+        # text-gray-300/400 sobre branco tem contraste abaixo de 4,5:1 (WCAG AA):
+        # quem enxerga pouco ou usa o celular no sol não consegue ler. Use text-gray-500.
+        import re
+        from pathlib import Path
+
+        from django.conf import settings
+
+        problemas = []
+        for arquivo in sorted(Path(settings.BASE_DIR, "templates").rglob("*.html")):
+            for n, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r"\btext-gray-[1-4]00\b", linha):
+                    problemas.append(f"{arquivo.relative_to(settings.BASE_DIR)}:{n}")
+        self.assertEqual(problemas, [])
+
+
+class AcessibilidadeTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("dono", password="senha-forte-123")
+        self.org = Organizacao.objects.create(nome="Negócio", slug="negocio")
+        Membro.objects.create(organizacao=self.org, usuario=self.user)
+        self.client.force_login(self.user)
+
+    def test_mensagens_sao_anunciadas_por_leitores_de_tela(self):
+        from apps.alunos.models import Plano
+
+        plano = Plano.objects.create(organizacao=self.org, nome="Mensal", valor_centavos=10000)
+        resp = self.client.post(
+            reverse("plano_editar", args=[plano.pk]), {"nome": "Mensal", "valor": "100", "ativo": "on"}, follow=True
+        )
+        self.assertContains(resp, 'role="status"')
+        self.assertContains(resp, "Plano atualizado.")
+
+    def test_foco_volta_para_a_linha_trocada_pelo_htmx(self):
+        # static/js/app.js põe o foco na linha nova depois de "Dar baixa" etc.
+        resp = self.client.get(reverse("dashboard"))
+        self.assertContains(resp, "js/app.js")

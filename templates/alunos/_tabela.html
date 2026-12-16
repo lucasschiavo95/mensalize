@@ -2,7 +2,7 @@
   {% for a in alunos %}
   <li><a href="{% url 'aluno_detalhe' a.pk %}" class="p-3 flex justify-between hover:bg-gray-50">
     <span>{{ a.nome }}</span>
-    <span class="text-sm {% if a.ativo %}text-green-700{% else %}text-gray-400{% endif %}">{{ a.ativo|yesno:"Ativo,Inativo" }}</span>
+    <span class="text-sm {% if a.ativo %}text-green-700{% else %}text-gray-500{% endif %}">{{ a.ativo|yesno:"Ativo,Inativo" }}</span>
   </a></li>
   {% empty %}<li class="p-3 text-sm text-gray-500">Nenhum aluno encontrado.</li>{% endfor %}
 </ul>
