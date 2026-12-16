@@ -1,7 +1,8 @@
 """Verificações extras de produção, rodadas por `manage.py check --deploy`.
 
 Complementam as do Django (HTTPS, cookies, SECRET_KEY) com o que é
-específico do Mensalize. O Dockerfile roda esta verificação antes de subir.
+específico do Mensalize. O comando de início em produção roda esta verificação
+antes do Gunicorn: com algum erro, o sistema não sobe.
 """
 
 from pathlib import Path

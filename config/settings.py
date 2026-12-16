@@ -3,8 +3,6 @@ from pathlib import Path
 
 import environ
 
-from config import sentry
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env(DEBUG=(bool, False))
@@ -56,8 +54,6 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    # /saude/ para o healthcheck do Docker; responde antes de todos
-    "config.saude.SaudeMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # Serve os arquivos estáticos (CSS, JS) também em produção, sem Nginx
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -90,14 +86,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+# Vazio = SQLite (bom para desenvolver). Em produção, PostgreSQL.
+DATABASES = {"default": env.db_url_config(env("DATABASE_URL", default="") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
 
-# Cache: usado no limite de tentativas de login. Em produção com mais de um
-# processo do Gunicorn, use o Redis (CACHE_URL=rediscache://redis:6379/1)
-# para o limite valer entre todos eles.
-# (vazio, como vem no .env.example, também significa memória do processo)
-CACHES = {"default": env.cache_url_config(env("CACHE_URL", default="") or "locmemcache://")}
+# Cache: guarda as tentativas de login e de recuperar senha. Fica numa tabela
+# do próprio banco (criada sozinha pelo migrate), assim o limite vale para
+# todos os processos do Gunicorn sem precisar de Redis.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "cache_mensalize"}}
 
 # Login: após este número de senhas erradas para o mesmo usuário, bloqueia
 # novas tentativas por LOGIN_BLOQUEIO_MINUTOS.
@@ -148,7 +144,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-# Na imagem Docker (STATIC_COMPRIMIDO=True), o collectstatic gera arquivos com
+# Em produção (STATIC_COMPRIMIDO=True), o collectstatic gera arquivos com
 # hash no nome (cache de 1 ano no navegador) e versões .gz/.br. Fora dela,
 # os arquivos são servidos como estão.
 STATIC_COMPRIMIDO = env.bool("STATIC_COMPRIMIDO", default=False)
@@ -166,25 +162,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
-
-# Celery
-CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
-CELERY_TIMEZONE = TIME_ZONE
-CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
-CELERY_BEAT_SCHEDULE = {
-    "gerar-cobrancas": {
-        "task": "apps.financeiro.tasks.gerar_cobrancas_do_dia",
-        "schedule": 60 * 60,  # de hora em hora; a task é idempotente
-    },
-    "enviar-lembretes": {
-        "task": "apps.financeiro.tasks.enviar_lembretes",
-        "schedule": 60 * 60,  # de hora em hora; cada lembrete sai uma vez só
-    },
-    "renovar-tokens-mercadopago": {
-        "task": "apps.financeiro.tasks.renovar_tokens_mercadopago",
-        "schedule": 60 * 60 * 24,
-    },
-}
 
 # Lembretes por e-mail só saem neste horário (hora local, fim exclusivo)
 LEMBRETES_HORA_INICIO = env.int("LEMBRETES_HORA_INICIO", default=8)
@@ -211,7 +188,7 @@ MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
 ITENS_POR_PAGINA = env.int("ITENS_POR_PAGINA", default=30)
 
 # ------------------------------------------------------------------ Logs
-# Tudo vai para o terminal (no Docker: docker compose logs). LOG_LEVEL=DEBUG
+# Tudo vai para o terminal (na hospedagem: a aba de logs). LOG_LEVEL=DEBUG
 # mostra mais detalhes; WARNING, menos.
 # Nos testes (manage.py test), só o que for crítico, para não poluir a saída.
 LOG_LEVEL = env("LOG_LEVEL", default="CRITICAL" if sys.argv[1:2] == ["test"] else "INFO").upper()
@@ -224,17 +201,3 @@ LOGGING = {
     # Sem isso, em produção (DEBUG=False) os erros 500 não aparecem em lugar nenhum
     "loggers": {"django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}},
 }
-
-# ------------------------------------------------------------------ Sentry
-# Avisa quando acontece um erro em produção (conta grátis em sentry.io).
-# Vazio = desligado. Veja config/sentry.py para o que é (e não é) enviado.
-SENTRY_DSN = env("SENTRY_DSN", default="")
-VERSAO = env("VERSAO", default="")  # commit do deploy; o Dockerfile preenche
-SENTRY_LIGADO = sentry.iniciar(
-    SENTRY_DSN,
-    ambiente=env("SENTRY_AMBIENTE", default="producao"),
-    versao=VERSAO,
-    # Fração das requisições medidas para desempenho (0 a 1): mostra a requisição
-    # em volta de cada erro e onde o tempo foi gasto. 0 = só erros.
-    amostra_traces=env.float("SENTRY_AMOSTRA_TRACES", default=0.1),
-)

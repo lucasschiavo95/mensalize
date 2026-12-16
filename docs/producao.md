@@ -1,0 +1,100 @@
+# Produção
+
+O Mensalize precisa de três coisas numa hospedagem:
+
+1. um **serviço web** Python (Gunicorn);
+2. um **PostgreSQL**;
+3. um **agendador** que rode `python manage.py rotina` de hora em hora.
+
+Serve qualquer plataforma que tenha os três: Render, Railway, Fly.io, Heroku, ou
+um servidor (VPS) com cron. Não precisa de Redis, fila nem Docker.
+
+## Passos
+
+**Build** (instala e prepara os arquivos estáticos):
+
+    pip install -r requirements.txt
+    python manage.py collectstatic --noinput
+
+**Antes de cada versão nova** (muitas plataformas chamam de *release* ou *pre-deploy*):
+
+    python manage.py migrate --noinput
+
+**Início do serviço web:**
+
+    python manage.py check --deploy --fail-level WARNING && gunicorn config.wsgi --bind 0.0.0.0:$PORT
+
+O `check --deploy` confere a configuração antes de subir: se faltar algo (HTTPS,
+chave, e-mail...), o sistema **não sobe** e o log diz o que corrigir. O CI faz
+esse mesmo teste a cada push.
+
+**Agendamento**, de hora em hora (Cron Job da plataforma, ou `crontab -e` num VPS):
+
+    python manage.py rotina
+
+A rotina gera as cobranças e o Pix, envia os lembretes, tenta de novo os avisos
+do Mercado Pago que falharam e renova os tokens perto de vencer. Rodar duas vezes
+não duplica nada, e se ela ficar parada, a próxima execução recupera o que
+passou. Se alguma etapa falhar, as outras rodam e o comando termina com erro
+(a plataforma costuma avisar por e-mail).
+
+**Primeiro acesso:** abra `https://seu-dominio/cadastro/`. Para o admin, rode uma
+vez `python manage.py createsuperuser` no terminal da plataforma.
+
+## Variáveis de ambiente
+
+| Variável | Valor |
+|---|---|
+| `SECRET_KEY` | longa e aleatória: `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
+| `DATABASE_URL` | `postgres://USUARIO:SENHA@HOST:5432/BANCO` (a plataforma costuma preencher) |
+| `ALLOWED_HOSTS` | seu domínio, ex.: `mensalize.com.br` |
+| `CSRF_TRUSTED_ORIGINS` | `https://` + seu domínio |
+| `URL_PUBLICA` | `https://` + seu domínio (vai nos links de pagamento) |
+| `HTTPS` | `True`: redireciona para HTTPS, cookies só em HTTPS e HSTS |
+| `STATIC_COMPRIMIDO` | `True`: CSS com hash no nome e gzip, servidos pelo WhiteNoise |
+| `CHAVE_CRIPTOGRAFIA` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
+| `EMAIL_URL` | SMTP, ex.: `smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587` |
+| `EMAIL_REMETENTE` | ex.: `Mensalize <nao-responda@seudominio.com.br>` |
+| `MERCADOPAGO_*` | veja [mercadopago.md](mercadopago.md) |
+
+**Guarde a `CHAVE_CRIPTOGRAFIA`.** Os tokens do Mercado Pago ficam criptografados
+com ela; se mudar, cada negócio precisa conectar o Mercado Pago de novo.
+
+Opcionais:
+
+- `ADMIN_URL`: tira o admin de `/admin/` (ex.: `painel-x7k2/`).
+- `HSTS_SEGUNDOS`: começa em 3600 (1 hora). Depois de confirmar que tudo abre em
+  HTTPS, suba para `31536000` (1 ano). Diminuir depois não desfaz para quem já acessou.
+- `PROXY_HTTPS=False`: só se o Gunicorn receber o HTTPS direto, sem proxy na
+  frente (Render, Railway, Fly, Heroku e Nginx usam proxy).
+- `LOG_LEVEL`: `INFO` por padrão. Os logs vão para a saída padrão (a aba de logs da plataforma).
+- `DIAS_ANTECEDENCIA_COBRANCA` (7), `ITENS_POR_PAGINA` (30),
+  `LEMBRETES_HORA_INICIO` e `LEMBRETES_HORA_FIM` (8 e 20),
+  `LOGIN_MAX_TENTATIVAS` e `LOGIN_BLOQUEIO_MINUTOS` (5 e 15).
+
+## E-mail
+
+Usado na recuperação de senha e nos lembretes. Use um serviço de SMTP (Brevo,
+Resend, Amazon SES, Mailgun...) e configure SPF e DKIM do seu domínio nele, senão
+os e-mails tendem a cair no spam.
+
+## Backup
+
+Prefira um PostgreSQL gerenciado com backup automático (quase todas as
+plataformas oferecem). Para uma cópia à mão:
+
+    pg_dump "$DATABASE_URL" | gzip > mensalize-$(date +%F).sql.gz
+    # restaurar: gunzip -c ARQUIVO.sql.gz | psql "$DATABASE_URL"
+
+## O que já vem protegido
+
+- **Limite de login:** 5 senhas erradas para o mesmo usuário bloqueiam por 15 minutos,
+  também no admin. A contagem fica numa tabela do banco (criada pelo `migrate`), então
+  vale para todos os processos do Gunicorn.
+- **Recuperar senha:** a tela responde igual exista ou não a conta; no máximo 3 pedidos
+  por e-mail por hora; o link vale 1 hora e uma vez só.
+- **Nenhum script de terceiros:** CSS e htmx são servidos pelo próprio sistema.
+- **Cabeçalhos:** `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`
+  (o link de pagamento não vaza para outros sites).
+- **Webhook do Mercado Pago com assinatura conferida**, e o pagamento sempre consultado
+  na API antes da baixa.

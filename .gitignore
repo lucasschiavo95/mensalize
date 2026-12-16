@@ -5,13 +5,6 @@ db.sqlite3
 staticfiles/
 .venv/
 
-# Agendador do Celery (beat)
-celerybeat-schedule*
-celerybeat.pid
-
 # Executável do Tailwind baixado por scripts/tailwind.py
 .tailwind/
 .ruff_cache/
-
-# Backups do banco (deploy/backup.sh)
-backups/

@@ -2,9 +2,7 @@ from datetime import date, datetime, timedelta
 from smtplib import SMTPException
 from unittest.mock import patch
 
-from django.conf import settings
 from django.core import mail
-from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -202,17 +200,3 @@ class ConfiguracaoLembretesTest(TestCase):
         resp = self.client.get(reverse("configuracoes"))
         self.assertContains(resp, "1 aluno com matrícula ativa sem e-mail não vai receber")
         self.assertContains(resp, "Sua conta não tem e-mail")
-
-
-class AgendaTest(TestCase):
-    def test_tarefa_no_celery_beat(self):
-        tarefas = [t["task"] for t in settings.CELERY_BEAT_SCHEDULE.values()]
-        self.assertIn("apps.financeiro.tasks.enviar_lembretes", tarefas)
-
-    def test_comando(self):
-        with patch("apps.financeiro.management.commands.enviar_lembretes.enviar_lembretes", return_value=2):
-            from io import StringIO
-
-            saida = StringIO()
-            call_command("enviar_lembretes", stdout=saida)
-        self.assertIn("2 lembrete(s) enviado(s)", saida.getvalue())

@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  testes:
-    name: Testes (PostgreSQL)
+  ci:
+    name: Lint e testes (PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -40,135 +40,42 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+      - name: Cache do executável do Tailwind
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tailwind
+          key: tailwind-${{ runner.os }}-${{ hashFiles('scripts/tailwind.py') }}
       - name: Instalar dependências
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
+      - name: Lint (Ruff)
+        run: ruff check --output-format=github .
+      - name: Formatação (Ruff)
+        run: ruff format --check --diff .
+      # Falha se alguém mudou classes nos templates e esqueceu de rodar o build
+      - name: static/css/app.css corresponde aos templates
+        run: python scripts/tailwind.py check
       - name: Verificações do Django
         run: python manage.py check
       - name: Nenhuma migração esquecida
         run: python manage.py makemigrations --check --dry-run
       - name: Testes
         run: python manage.py test
-
-  lint:
-    name: Ruff
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      # Só o Ruff, na versão fixada no requirements-dev.txt (sem instalar o Django)
-      - name: Instalar o Ruff
-        run: pip install "$(grep -E '^ruff==' requirements-dev.txt)"
-      - name: Lint
-        run: ruff check --output-format=github .
-      - name: Formatação
-        run: ruff format --check --diff .
-
-  css:
-    name: CSS em dia
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Cache do executável do Tailwind
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tailwind
-          key: tailwind-${{ runner.os }}-${{ hashFiles('scripts/tailwind.py') }}
-      # Falha se alguém mudou classes nos templates e esqueceu de rodar o build
-      - name: static/css/app.css corresponde aos templates
-        run: python3 scripts/tailwind.py check
-
-  docker:
-    name: Imagem de produção
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build
-        run: docker build -t mensalize .
-      - name: Recusa configuração insegura
+      # Os mesmos passos do deploy (docs/producao.md), com uma configuração de produção de mentira
+      - name: Configuração de produção passa no check --deploy
+        env:
+          DEBUG: "False"
+          SECRET_KEY: ci-${{ github.run_id }}-uma-chave-longa-e-aleatoria-o-bastante-para-o-django
+          HTTPS: "True"
+          HSTS_SEGUNDOS: "31536000"
+          ALLOWED_HOSTS: mensalize.exemplo.com
+          URL_PUBLICA: https://mensalize.exemplo.com
+          ADMIN_URL: painel-ci/
+          EMAIL_URL: smtp+tls://usuario:senha@smtp.exemplo.com:587
+          EMAIL_REMETENTE: Mensalize <nao-responda@exemplo.com>
+          STATIC_COMPRIMIDO: "True"
         run: |
-          if docker run --rm -e SECRET_KEY=fraca mensalize; then
-            echo "::error::A imagem subiu com configuração insegura"
-            exit 1
-          fi
-      - name: Sobe com configuração de produção e serve o CSS
-        run: |
-          gerar() { python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom($1)).decode())"; }
-          docker run -d --name app -p 8000:8000 \
-            -e SECRET_KEY="$(gerar 48)" -e CHAVE_CRIPTOGRAFIA="$(gerar 32)" \
-            -e HTTPS=True -e ALLOWED_HOSTS=localhost -e ADMIN_URL=painel-ci \
-            -e URL_PUBLICA=https://localhost \
-            -e EMAIL_URL=smtp+tls://u:p@smtp.exemplo.com:587 \
-            -e EMAIL_REMETENTE="Mensalize <nao-responda@exemplo.com>" \
-            -e DATABASE_URL=sqlite:////tmp/db.sqlite3 \
-            mensalize
-          for i in $(seq 1 30); do
-            curl -sf -o /dev/null -H "X-Forwarded-Proto: https" http://localhost:8000/entrar/ && break
-            sleep 1
-          done
-          pagina=$(curl -sf -H "X-Forwarded-Proto: https" http://localhost:8000/entrar/)
-          css=$(echo "$pagina" | grep -oE '/static/css/app\.[0-9a-f]+\.css' | head -1)
-          test -n "$css" || { echo "::error::A página não aponta para o CSS com hash"; exit 1; }
-          curl -sf -o /dev/null -H "X-Forwarded-Proto: https" "http://localhost:8000$css"
-          # sem o cabeçalho do proxy, HTTP vira HTTPS
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/entrar/)" = 301
-      - name: Logs do container
-        if: failure()
-        run: docker logs app || true
-
-  deploy:
-    name: Deploy (compose de produção)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: O modelo do .env de produção é válido
-        run: |
-          cp deploy/producao.env.example .env
-          docker compose -f docker-compose.prod.yml config -q
-      - name: Sobe tudo (Caddy, Gunicorn, Celery, PostgreSQL, Redis) em localhost
-        run: |
-          gerar() { python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom($1)).decode())"; }
-          cat > .env <<FIM
-          DOMINIO=localhost
-          SECRET_KEY=$(gerar 48)
-          POSTGRES_PASSWORD=$(python3 -c "import secrets; print(secrets.token_hex(24))")
-          CHAVE_CRIPTOGRAFIA=$(gerar 32)
-          DEBUG=False
-          ADMIN_URL=painel-ci/
-          EMAIL_URL=smtp+tls://u:p@smtp.exemplo.com:587
-          EMAIL_REMETENTE=Mensalize <nao-responda@exemplo.com>
-          WEB_CONCURRENCY=2
-          FIM
-          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 300
-      # Em localhost o Caddy usa um certificado próprio (-k); com um domínio de verdade, Let's Encrypt
-      - name: Funciona pelo HTTPS
-        run: |
-          set -x
-          test "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/entrar/)" = "308 https://localhost/entrar/"
-          curl -skf -D cabecalhos.txt -o pagina.html https://localhost/entrar/
-          grep -qi "^strict-transport-security: max-age=3600" cabecalhos.txt
-          css=$(grep -oE '/static/css/app\.[0-9a-f]+\.css' pagina.html | head -1)
-          curl -skf -o /dev/null "https://localhost$css"
-          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/saude/)" = 404
-          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/admin/)" = 404
-          docker compose -f docker-compose.prod.yml exec -T worker celery -A config inspect ping
-      - name: Backup do banco
-        run: |
-          sh deploy/backup.sh
-          gunzip -c backups/mensalize-*.sql.gz | grep -q "CREATE TABLE public.financeiro_cobranca"
-      - name: Logs
-        if: failure()
-        run: docker compose -f docker-compose.prod.yml logs --no-color --tail 200 || true
+          export CHAVE_CRIPTOGRAFIA="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          python manage.py collectstatic --noinput -v 0
+          python manage.py migrate --noinput -v 0
+          python manage.py check --deploy --fail-level WARNING
+          python manage.py rotina

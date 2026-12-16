@@ -15,13 +15,6 @@ from .models import Cobranca, ContaMercadoPago, EventoWebhook
 logger = logging.getLogger(__name__)
 
 
-def enfileirar(task, *args):
-    """Envia a task ao Celery, ou roda na hora se CELERY_TASK_ALWAYS_EAGER=True (sem Redis)."""
-    if settings.CELERY_TASK_ALWAYS_EAGER:
-        return task(*args)
-    return task.delay(*args)
-
-
 def proximo_vencimento(dia: int, hoje: date) -> date:
     """Próxima data com o dia de vencimento a partir de hoje (inclusive)."""
     candidato = hoje.replace(day=dia)
@@ -230,7 +223,7 @@ def processar_evento_webhook(evento_id: int) -> None:
     except GatewayErro as e:
         evento.erro = str(e)
         evento.save(update_fields=["erro"])
-        raise  # deixa o Celery registrar a falha; o evento fica sem processado_em
+        raise  # o evento fica sem processado_em e a rotina tenta de novo depois
     evento.processado_em = timezone.now()
     evento.save(update_fields=["processado_em", "erro"])
 
@@ -266,6 +259,30 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
             cobranca.limpar_pix()
             cobranca.save(update_fields=["gateway_id", "pix_copia_cola", "pix_qr_code_base64", "pix_expira_em"])
     return ""
+
+
+# Eventos que falharam (Mercado Pago fora do ar, por exemplo) são tentados de
+# novo pela rotina de hora em hora, por até 3 dias. Os recém-chegados ficam de
+# fora: podem estar sendo processados agora pelo próprio webhook.
+REPROCESSAR_WEBHOOKS_POR = timedelta(days=3)
+REPROCESSAR_WEBHOOKS_APOS = timedelta(minutes=2)
+
+
+def reprocessar_webhooks_pendentes() -> int:
+    agora = timezone.now()
+    pendentes = EventoWebhook.objects.filter(
+        processado_em__isnull=True,
+        recebido_em__gte=agora - REPROCESSAR_WEBHOOKS_POR,
+        recebido_em__lte=agora - REPROCESSAR_WEBHOOKS_APOS,
+    ).order_by("recebido_em", "pk")
+    processados = 0
+    for evento in pendentes:
+        try:
+            processar_evento_webhook(evento.pk)
+            processados += 1
+        except GatewayErro as e:
+            logger.warning("Webhook %s ainda não processado: %s", evento, e)
+    return processados
 
 
 def renovar_tokens_vencendo() -> int:

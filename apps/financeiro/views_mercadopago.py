@@ -1,4 +1,3 @@
-import contextlib
 import json
 import logging
 import secrets
@@ -15,7 +14,7 @@ from django.views.decorators.http import require_POST
 from apps.alunos.models import Aluno, Matricula
 from apps.organizacoes.decorators import requer_organizacao
 
-from . import services, tasks
+from . import services
 from .gateways import mercadopago as mp
 from .gateways.base import GatewayErro
 from .models import ContaMercadoPago, EventoWebhook
@@ -124,7 +123,7 @@ def mp_desconectar(request):
 @csrf_exempt
 @require_POST
 def webhook_mercadopago(request):
-    """Recebe notificações do Mercado Pago. Só valida, grava e enfileira: responde rápido."""
+    """Recebe notificações do Mercado Pago: valida, grava e processa na hora."""
     try:
         payload = json.loads(request.body or b"{}")
     except json.JSONDecodeError:
@@ -151,7 +150,11 @@ def webhook_mercadopago(request):
         defaults={"gateway": "mercadopago", "payload": payload},
     )
     if criado:
-        # Se falhar, o erro fica gravado no evento; dá para reprocessar pelo admin
-        with contextlib.suppress(GatewayErro):
-            services.enfileirar(tasks.processar_webhook_mercadopago, evento.pk)
+        try:
+            services.processar_evento_webhook(evento.pk)
+        except GatewayErro as e:
+            # O evento já está gravado: a rotina de hora em hora tenta de novo
+            # (e dá para reprocessar pelo admin). Responde 200 mesmo assim, para
+            # o Mercado Pago não reenviar a mesma notificação.
+            logger.warning("Webhook %s não processado agora: %s", evento, e)
     return HttpResponse("ok")

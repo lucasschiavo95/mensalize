@@ -13,7 +13,13 @@ from django.utils import timezone
 from .gateways import mercadopago as mp
 from .gateways.base import GatewayErro
 from .models import Cobranca, ContaMercadoPago, EventoWebhook
-from .services import criar_pix, gerar_cobrancas, gerar_pix_pendentes, renovar_tokens_vencendo
+from .services import (
+    criar_pix,
+    gerar_cobrancas,
+    gerar_pix_pendentes,
+    renovar_tokens_vencendo,
+    reprocessar_webhooks_pendentes,
+)
 from .tests import criar_org
 
 MP_SETTINGS = dict(
@@ -21,7 +27,6 @@ MP_SETTINGS = dict(
     MERCADOPAGO_CLIENT_SECRET="segredo-app",
     MERCADOPAGO_WEBHOOK_SECRET="segredo-webhook",
     URL_PUBLICA="https://mensalize.exemplo.com",
-    CELERY_TASK_ALWAYS_EAGER=True,
 )
 
 
@@ -355,6 +360,63 @@ class WebhookTest(ComPixMP):
     @override_settings(MERCADOPAGO_WEBHOOK_SECRET="", DEBUG=False)
     def test_sem_segredo_em_producao_recusa(self):
         self.assertEqual(self.notificar().status_code, 503)
+
+
+class WebhookComFalhaTest(ComPixMP):
+    """Mercado Pago fora do ar: o evento fica guardado e a rotina tenta de novo."""
+
+    def aprovado(self):
+        return resposta(200, pagamento_mp(status="approved", ref=f"cobranca:{self.cobranca.pk}"))
+
+    def receber_com_falha(self, ha=timedelta(minutes=10)):
+        with patch("apps.financeiro.gateways.mercadopago.requests.get", return_value=resposta(500)):
+            resp = self.notificar()
+        evento = EventoWebhook.objects.get()
+        EventoWebhook.objects.filter(pk=evento.pk).update(recebido_em=timezone.now() - ha)
+        return resp, evento
+
+    def test_responde_200_e_guarda_o_erro(self):
+        resp, evento = self.receber_com_falha()
+        self.assertEqual(resp.status_code, 200)  # senão o Mercado Pago reenvia a mesma notificação
+        evento.refresh_from_db()
+        self.assertIsNone(evento.processado_em)
+        self.assertTrue(evento.erro)
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.PENDENTE)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    def test_rotina_processa_quando_a_api_volta(self, get):
+        _, evento = self.receber_com_falha()
+        get.return_value = self.aprovado()
+        self.assertEqual(reprocessar_webhooks_pendentes(), 1)
+        evento.refresh_from_db()
+        self.assertIsNotNone(evento.processado_em)
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.PAGA)
+        # Já processado: não consulta de novo
+        self.assertEqual(reprocessar_webhooks_pendentes(), 0)
+        self.assertEqual(get.call_count, 1)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    def test_api_ainda_fora_nao_quebra(self, get):
+        self.receber_com_falha()
+        get.return_value = resposta(500)
+        self.assertEqual(reprocessar_webhooks_pendentes(), 0)
+        self.assertIsNone(EventoWebhook.objects.get().processado_em)
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    def test_recem_chegado_fica_para_depois(self, get):
+        self.receber_com_falha(ha=timedelta(seconds=30))
+        get.return_value = self.aprovado()
+        self.assertEqual(reprocessar_webhooks_pendentes(), 0)
+        get.assert_not_called()
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.get")
+    def test_desiste_depois_de_3_dias(self, get):
+        self.receber_com_falha(ha=timedelta(days=3, minutes=1))
+        get.return_value = self.aprovado()
+        self.assertEqual(reprocessar_webhooks_pendentes(), 0)
+        get.assert_not_called()
 
 
 class ComandoTestarMercadoPagoTest(TestCase):

@@ -19,11 +19,11 @@
       "django": true
     },
     {
-      "name": "Gerar cobranças",
+      "name": "Rotina (cobranças, Pix, lembretes)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/manage.py",
-      "args": ["gerar_cobrancas"],
+      "args": ["rotina"],
       "django": true
     }
   ]
