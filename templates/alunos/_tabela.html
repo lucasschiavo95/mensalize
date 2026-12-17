@@ -15,7 +15,7 @@
   </a></li>
   {% empty %}
   <li class="p-3 text-sm text-gray-500">
-    {% if busca %}Nenhum aluno com “{{ busca }}” no nome.{% else %}Nenhum aluno ainda. <a href="{% url 'aluno_novo' %}" class="underline text-gray-900">Cadastre o primeiro</a>.{% endif %}
+    {% if busca %}Nenhum aluno com “{{ busca }}” no nome.{% else %}Nenhum aluno ainda. <a href="{% url 'aluno_novo' %}" class="underline text-gray-900">Cadastre o primeiro</a> ou <a href="{% url 'alunos_importar' %}" class="underline text-gray-900">importe uma lista</a>.{% endif %}
   </li>
   {% endfor %}
 </ul>

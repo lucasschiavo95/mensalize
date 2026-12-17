@@ -13,7 +13,8 @@ from apps.financeiro.views import _link_whatsapp, tem_pix
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
-from .forms import AlunoForm, MatriculaEditarForm, MatriculaForm, PlanoForm, PrimeiraMatriculaForm
+from . import importacao
+from .forms import AlunoForm, ImportarForm, MatriculaEditarForm, MatriculaForm, PlanoForm, PrimeiraMatriculaForm
 from .models import Aluno, Matricula, Plano
 
 
@@ -40,6 +41,75 @@ def alunos_lista(request):
         alunos = alunos.filter(nome__icontains=busca)
     template = "alunos/_tabela.html" if request.htmx else "alunos/lista.html"
     return render(request, template, {"alunos": paginar(request, alunos), "busca": busca})
+
+
+@requer_organizacao
+def alunos_importar(request):
+    """Cola a lista, confere a prévia e só então importa. Sem estado guardado entre os
+    passos: a importação relê a lista e confere que é a mesma que estava na prévia."""
+    org = request.organizacao
+    form = ImportarForm(request.POST or None)
+    matricula_form = PrimeiraMatriculaForm(request.POST or None, organizacao=org, prefix="matricula")
+    if not matricula_form.fields["plano"].queryset.exists():
+        matricula_form = None
+    linhas, conferido, lista_mudou = None, "", False
+    if request.method == "POST" and form.is_valid() and (matricula_form is None or matricula_form.is_valid()):
+        plano = matricula_form.cleaned_data["plano"] if matricula_form else None
+        dia = matricula_form.cleaned_data["dia_vencimento"] if plano else None
+        lista = form.cleaned_data["lista"]
+        linhas = importacao.ler_lista(lista, Aluno.objects.da(org).values_list("nome", flat=True))
+        conferido = importacao.conferencia(lista, plano.pk if plano else "", dia or "")
+        if request.POST.get("acao") == "importar":
+            if request.POST.get("conferido") == conferido:
+                return _importar(request, linhas, plano, dia)
+            lista_mudou = True
+    entram = sum(1 for linha in linhas if linha.entra) if linhas else 0
+    contexto = {
+        "form": form,
+        "matricula_form": matricula_form,
+        "linhas": linhas,
+        "entram": entram,
+        "fora": len(linhas) - entram if linhas else 0,
+        "conferido": conferido,
+        "lista_mudou": lista_mudou,
+    }
+    return render(request, "alunos/importar.html", contexto)
+
+
+def _plural(n, singular, plural):
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def _importar(request, linhas, plano, dia):
+    org = request.organizacao
+    hoje = timezone.localdate()
+    criados, matriculas = 0, []
+    for linha in linhas:
+        if not linha.entra:
+            continue
+        aluno = Aluno.objects.create(organizacao=org, nome=linha.nome, telefone=linha.telefone, email=linha.email)
+        criados += 1
+        if plano:
+            matriculas.append(
+                Matricula.objects.create(organizacao=org, aluno=aluno, plano=plano, dia_vencimento=dia, inicio=hoje).pk
+            )
+    fora = len(linhas) - criados
+    if not criados:
+        messages.info(request, "Nenhum aluno importado: todas as linhas têm problema.")
+        return redirect("alunos_importar")
+    texto = _plural(criados, "aluno importado.", "alunos importados.")
+    if matriculas:
+        gerar_cobrancas(matriculas=Matricula.objects.filter(pk__in=matriculas))
+        vencimento = primeiro_vencimento(Matricula.objects.get(pk=matriculas[0]))
+        texto += f" Matrícula em {plano}, vencimento dia {dia}: as primeiras cobranças (vencem {vencimento:%d/%m}) "
+        if Cobranca.objects.filter(matricula_id__in=matriculas).exists():
+            texto += "já estão em Cobranças, prontas para mandar."
+        else:
+            texto += f"aparecem em Cobranças em {quando_gera(vencimento):%d/%m}."
+    if fora:
+        texto += " " + _plural(fora, "linha com problema ficou de fora.", "linhas com problema ficaram de fora.")
+    messages.success(request, texto)
+    return redirect("alunos_lista")
 
 
 @requer_organizacao

@@ -22,6 +22,8 @@ Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
 ## O que faz
 
 - Alunos, planos e matrículas (com desconto, pausa e encerramento)
+- Importação de alunos colando a lista da planilha, com prévia antes de gravar
+- Página de pagamento que confirma sozinha quando o Pix cai
 - Cobranças geradas sozinhas todo mês, sem duplicar e sem pular meses
 - Pix pelo Mercado Pago de cada negócio, com baixa automática pelo webhook
 - Link de pagamento para mandar no WhatsApp; lembretes por e-mail antes e depois do vencimento

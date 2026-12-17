@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Importar alunos · Mensalize{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+  <h1 class="text-2xl font-semibold mb-1">Importar alunos</h1>
+  <p class="text-sm text-gray-600 mb-4">Cole a lista e confira a prévia. Nada é gravado até você confirmar.</p>
+  {# O #previa leva a página direto para a prévia depois de enviar #}
+  <form method="post" action="{% url 'alunos_importar' %}#previa" class="bg-white p-4 sm:p-6 rounded-xl shadow-sm">{% csrf_token %}
+    {{ form.as_div }}
+    {% if matricula_form %}
+    <div class="mt-6 border-t border-gray-200 pt-5">
+      <fieldset>
+        <legend class="font-semibold">Matrícula</legend>
+        <p class="text-sm text-gray-600 mb-3">Opcional: matricule todos no mesmo plano. Quem tem outro plano você ajusta depois, na ficha do aluno.</p>
+        {{ matricula_form.as_div }}
+      </fieldset>
+    </div>
+    {% endif %}
+    <div class="flex gap-3 items-center">
+      <button name="acao" value="previa" class="{% if linhas %}acao{% else %}bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2{% endif %}">Ver prévia</button>
+      <a href="{% url 'alunos_lista' %}" class="acao-discreta">Cancelar</a>
+    </div>
+
+    {% if linhas is not None %}
+    <section id="previa" class="mt-6 border-t border-gray-200 pt-5" aria-labelledby="titulo-previa">
+      <h2 id="titulo-previa" class="font-semibold">Prévia</h2>
+      {% if lista_mudou %}
+        <p role="alert" class="mt-2 text-sm bg-amber-50 text-amber-900 rounded-lg px-3 py-2">A lista ou o plano mudou depois da prévia. Confira de novo e confirme.</p>
+      {% endif %}
+      <p class="text-sm text-gray-600 mt-1">
+        {{ entram }} aluno{{ entram|pluralize }} pronto{{ entram|pluralize }} para importar{% if fora %} · {{ fora }} linha{{ fora|pluralize }} com problema fica{{ fora|pluralize:"m" }} de fora (corrija acima e veja a prévia de novo, se quiser){% endif %}.
+      </p>
+      <ul class="mt-3 divide-y divide-gray-200 rounded-lg border border-gray-200">
+        {% for l in linhas %}
+        <li class="flex items-start justify-between gap-3 p-3 text-sm">
+          <span class="min-w-0">
+            <span class="block truncate {% if not l.entra %}text-gray-500{% endif %}">{{ l.nome|default:"(sem nome)" }}</span>
+            <span class="block text-xs text-gray-500 truncate">Linha {{ l.numero }}{% if l.telefone %} · {{ l.telefone }}{% endif %}{% if l.email %} · {{ l.email }}{% endif %}</span>
+          </span>
+          <span class="whitespace-nowrap {% if l.entra %}text-green-700{% else %}text-red-700{% endif %}">{% if l.entra %}Entra{% else %}{{ l.problema }}{% endif %}</span>
+        </li>
+        {% empty %}
+        <li class="p-3 text-sm text-gray-500">Nenhuma linha com aluno.</li>
+        {% endfor %}
+      </ul>
+      {% if entram %}
+        <input type="hidden" name="conferido" value="{{ conferido }}">
+        <button name="acao" value="importar" class="mt-4 w-full sm:w-auto bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2">Importar {{ entram }} aluno{{ entram|pluralize }}</button>
+      {% endif %}
+    </section>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

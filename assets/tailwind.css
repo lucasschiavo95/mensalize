@@ -27,7 +27,8 @@
 /* Formulários do Django ({{ form.as_div }}). Fora de @layer de propósito:
    vale por cima das classes utilitárias, como antes (era um <style> no base.html). */
 form input:not([type=checkbox]),
-form select {
+form select,
+form textarea {
   width: 100%;
   border: 1px solid #d1d5db;
   border-radius: 0.5rem;

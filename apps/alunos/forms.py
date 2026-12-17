@@ -3,7 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 
-from . import telefone
+from . import importacao, telefone
 from .models import Aluno, Matricula, Plano
 
 
@@ -83,6 +83,23 @@ class PrimeiraMatriculaForm(forms.Form):
         if dados.get("plano") and not dados.get("dia_vencimento") and "dia_vencimento" not in self.errors:
             self.add_error("dia_vencimento", "Escolha o dia do vencimento.")
         return dados
+
+
+class ImportarForm(forms.Form):
+    lista = forms.CharField(
+        label="Lista de alunos",
+        widget=forms.Textarea(
+            attrs={"rows": 10, "placeholder": "Ana Souza; (11) 99999-0000\nBruno Lima; 11988887777; bruno@email.com"}
+        ),
+        help_text="Um aluno por linha: nome, telefone de quem paga e e-mail (os dois últimos são opcionais). "
+        "Pode copiar e colar direto da planilha.",
+    )
+
+    def clean_lista(self):
+        lista = self.cleaned_data["lista"]
+        if sum(1 for linha in lista.splitlines() if linha.strip()) > importacao.MAX_LINHAS:
+            raise forms.ValidationError(f"Cole no máximo {importacao.MAX_LINHAS} alunos de cada vez.")
+        return lista
 
 
 class PlanoForm(forms.ModelForm):
