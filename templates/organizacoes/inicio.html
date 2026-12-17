@@ -3,7 +3,7 @@
 {% block title %}Mensalize · mensalidades cobradas no automático{% endblock %}
 {% block content %}
 <header class="flex items-center justify-between mb-12">
-  <span class="text-lg font-semibold">Mensalize</span>
+  <span class="flex items-center gap-2 text-lg font-semibold"><img src="{% static 'img/logo.svg' %}" width="28" height="28" alt="">Mensalize</span>
   <a href="{% url 'login' %}" class="text-sm text-gray-600 hover:text-black">Entrar</a>
 </header>
 
@@ -14,12 +14,12 @@
     manda o link do Pix e dá baixa sozinho quando o pagamento cai.
   </p>
   <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-    <a href="{% url 'cadastro' %}" class="bg-black text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
+    <a href="{% url 'cadastro' %}" class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
     <a href="{% url 'login' %}" class="border border-gray-300 bg-white rounded-lg px-6 py-3">Já tenho conta</a>
   </div>
 </section>
 
-<img src="{% static 'img/painel.png' %}" width="1200" height="760"
+<img src="{% static 'img/painel.png' %}" width="1200" height="806"
      alt="Painel do Mensalize com o resumo do mês, cobranças em atraso e próximos vencimentos"
      class="mt-14 w-full h-auto rounded-xl shadow-lg border border-gray-200">
 
@@ -85,6 +85,6 @@
 <section class="mt-20 mb-8 text-center bg-white rounded-xl shadow-sm p-8">
   <h2 class="text-2xl font-semibold">Comece agora</h2>
   <p class="text-gray-600 mt-2">Cadastre seus alunos em poucos minutos.</p>
-  <a href="{% url 'cadastro' %}" class="inline-block mt-6 bg-black text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
+  <a href="{% url 'cadastro' %}" class="inline-block mt-6 bg-marca hover:bg-marca-escuro text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
 </section>
 {% endblock %}

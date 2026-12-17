@@ -36,6 +36,7 @@ urlpatterns = [
     path("cobrancas/<int:pk>/desfazer-baixa/", financeiro.cobranca_desfazer_baixa, name="cobranca_desfazer_baixa"),
     path("cobrancas/<int:pk>/cancelar/", financeiro.cobranca_cancelar, name="cobranca_cancelar"),
     path("pagar/<str:token>/", financeiro.pagar, name="pagar"),
+    path("pagar/<str:token>/situacao/", financeiro.pagar_situacao, name="pagar_situacao"),
     path("configuracoes/", mp.configuracoes, name="configuracoes"),
     path("configuracoes/lembretes/", mp.lembretes_alternar, name="lembretes_alternar"),
     path("integracoes/mercadopago/conectar/", mp.mp_conectar, name="mp_conectar"),

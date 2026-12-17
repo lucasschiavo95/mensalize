@@ -4,8 +4,17 @@
   <h1 class="text-xl font-semibold mb-4">{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %}</h1>
   <form method="post">{% csrf_token %}
     {{ form.as_div }}
+    {% if matricula_form %}
+    <div class="mt-6 border-t border-gray-200 pt-5">
+      <fieldset>
+        <legend class="font-semibold">Matrícula</legend>
+        <p class="text-sm text-gray-600 mb-3">Opcional: escolha o plano agora e a cobrança sai sozinha todo mês. Dá para fazer depois, na ficha do aluno.</p>
+        {{ matricula_form.as_div }}
+      </fieldset>
+    </div>
+    {% endif %}
     <div class="flex gap-3 items-center">
-      <button class="bg-black text-white rounded-lg px-4 py-2">Salvar</button>
+      <button class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2">Salvar</button>
       <a href="{% if aluno %}{% url 'aluno_detalhe' aluno.pk %}{% else %}{% url 'alunos_lista' %}{% endif %}" class="acao-discreta">Cancelar</a>
     </div>
   </form>

@@ -62,6 +62,29 @@ class AlunoForm(forms.ModelForm):
         return self._limpar_telefone("responsavel_telefone")
 
 
+class PrimeiraMatriculaForm(forms.Form):
+    """Plano já no cadastro do aluno: poupa a ida à ficha para matricular.
+    Opcional; a seção inteira diz isso, então os campos não levam "(opcional)"."""
+
+    plano = forms.ModelChoiceField(queryset=Plano.objects.none(), required=False, empty_label="Escolher depois")
+    dia_vencimento = forms.IntegerField(
+        label="Dia do vencimento", min_value=1, max_value=28, required=False, help_text="De 1 a 28."
+    )
+
+    def __init__(self, *args, organizacao, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["plano"].queryset = Plano.objects.da(organizacao).filter(ativo=True)
+        self.fields["dia_vencimento"].initial = min(timezone.localdate().day, 28)
+        for campo in self.fields.values():
+            campo.sem_marca_opcional = True
+
+    def clean(self):
+        dados = super().clean()
+        if dados.get("plano") and not dados.get("dia_vencimento") and "dia_vencimento" not in self.errors:
+            self.add_error("dia_vencimento", "Escolha o dia do vencimento.")
+        return dados
+
+
 class PlanoForm(forms.ModelForm):
     valor = forms.DecimalField(label="Valor mensal (R$)", max_digits=10, decimal_places=2, min_value=0)
 

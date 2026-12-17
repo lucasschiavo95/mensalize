@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+{% include "_marca.html" %}
 <div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm">
   <h1 class="text-xl font-semibold mb-4">Criar conta</h1>
   <form method="post">{% csrf_token %}
@@ -12,7 +13,7 @@
         {{ form.aceite }}<span>{{ form.aceite.label }}</span>
       </label>
     </div>
-    <button class="w-full bg-black text-white rounded-lg py-2">Criar conta</button>
+    <button class="w-full bg-marca hover:bg-marca-escuro text-white rounded-lg py-2">Criar conta</button>
   </form>
 </div>
 {% endblock %}

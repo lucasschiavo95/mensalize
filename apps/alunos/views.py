@@ -13,7 +13,7 @@ from apps.financeiro.views import _link_whatsapp, tem_pix
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
-from .forms import AlunoForm, MatriculaEditarForm, MatriculaForm, PlanoForm
+from .forms import AlunoForm, MatriculaEditarForm, MatriculaForm, PlanoForm, PrimeiraMatriculaForm
 from .models import Aluno, Matricula, Plano
 
 
@@ -46,16 +46,40 @@ def alunos_lista(request):
 def aluno_form(request, pk=None):
     aluno = get_object_or_404(Aluno.objects.da(request.organizacao), pk=pk) if pk else None
     form = AlunoForm(request.POST or None, instance=aluno)
-    if form.is_valid():
+    # Ao cadastrar, dá para já escolher o plano (se houver algum)
+    matricula_form = None
+    if aluno is None:
+        matricula_form = PrimeiraMatriculaForm(
+            request.POST or None, organizacao=request.organizacao, prefix="matricula"
+        )
+        if not matricula_form.fields["plano"].queryset.exists():
+            matricula_form = None
+    aluno_ok = form.is_valid()
+    matricula_ok = matricula_form is None or matricula_form.is_valid()
+    if aluno_ok and matricula_ok:
         form.instance.organizacao = request.organizacao
         novo = form.instance.pk is None
+        plano = matricula_form.cleaned_data["plano"] if matricula_form else None
+        # Aluno e matrícula entram juntos ou nenhum: a requisição inteira é uma transação
+        # (ATOMIC_REQUESTS em config/settings.py)
         aluno = form.save()
-        if novo:
+        matricula = None
+        if plano:
+            matricula = Matricula.objects.create(
+                organizacao=request.organizacao,
+                aluno=aluno,
+                plano=plano,
+                dia_vencimento=matricula_form.cleaned_data["dia_vencimento"],
+                inicio=timezone.localdate(),
+            )
+        if matricula:
+            _avisar_primeira_cobranca(request, matricula, abertura=f"{aluno.nome} cadastrado e matriculado.")
+        elif novo:
             messages.success(request, f"{aluno.nome} cadastrado. Agora escolha o plano em Nova matrícula.")
         else:
             messages.success(request, "Dados do aluno atualizados.")
         return redirect("aluno_detalhe", pk=aluno.pk)
-    return render(request, "alunos/form.html", {"form": form, "aluno": aluno})
+    return render(request, "alunos/form.html", {"form": form, "aluno": aluno, "matricula_form": matricula_form})
 
 
 @requer_organizacao
@@ -105,7 +129,7 @@ def aluno_detalhe(request, pk):
     )
 
 
-def _avisar_primeira_cobranca(request, matricula):
+def _avisar_primeira_cobranca(request, matricula, abertura="Matrícula criada."):
     """Cria a primeira cobrança se já estiver no prazo e diz quando ela aparece."""
     if not matricula.aluno.ativo:
         messages.info(
@@ -118,13 +142,13 @@ def _avisar_primeira_cobranca(request, matricula):
     if matricula.cobrancas.exists():
         messages.success(
             request,
-            f"Matrícula criada. A primeira cobrança ({valor}, vence {vencimento:%d/%m}) "
+            f"{abertura} A primeira cobrança ({valor}, vence {vencimento:%d/%m}) "
             "já está no histórico abaixo, pronta para mandar.",
         )
     else:
         messages.success(
             request,
-            f"Matrícula criada. A primeira cobrança ({valor}, vence {vencimento:%d/%m}) aparece aqui "
+            f"{abertura} A primeira cobrança ({valor}, vence {vencimento:%d/%m}) aparece aqui "
             f"em {quando_gera(vencimento):%d/%m}, {settings.DIAS_ANTECEDENCIA_COBRANCA} dias antes do vencimento.",
         )
 

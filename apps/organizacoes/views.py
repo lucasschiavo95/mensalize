@@ -150,6 +150,8 @@ def dashboard(request):
         .order_by("vencimento")[:10]
     )
     com_pix = tem_pix(request.organizacao)
+    mp_disponivel = bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
+    passos = _primeiros_passos(request.organizacao, mp_disponivel=mp_disponivel, com_pix=com_pix)
     vencidas_lista = list(vencidas[:10])
     for c in vencidas_lista:
         c.link_whatsapp = _link_whatsapp(request, c, com_pix)
@@ -160,20 +162,20 @@ def dashboard(request):
             "resumo": resumo,
             "vencidas": vencidas_lista,
             "proximas": proximas,
-            "passos": _primeiros_passos(request.organizacao),
-            "convidar_mercadopago": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
-            and not com_pix,
+            "passos": passos,
+            # Enquanto há primeiros passos, o convite ao Mercado Pago é o passo 4
+            "convidar_mercadopago": mp_disponivel and not com_pix and not passos,
         },
     )
 
 
-def _primeiros_passos(org):
+def _primeiros_passos(org, mp_disponivel=False, com_pix=False):
     """Roteiro de quem acabou de chegar. Some quando há uma matrícula ativa."""
     if Matricula.objects.da(org).filter(status=Matricula.Status.ATIVA).exists():
         return None
     tem_plano = Plano.objects.da(org).exists()
     aluno = Aluno.objects.da(org).order_by("pk").first()
-    return [
+    passos = [
         {
             "feito": tem_plano,
             "titulo": "Crie um plano",
@@ -183,7 +185,7 @@ def _primeiros_passos(org):
         {
             "feito": aluno is not None,
             "titulo": "Cadastre um aluno",
-            "texto": "Nome e telefone de quem paga.",
+            "texto": "Nome e telefone de quem paga. Se quiser, já escolha o plano.",
             "url": reverse("aluno_novo"),
         },
         {
@@ -193,3 +195,14 @@ def _primeiros_passos(org):
             "url": reverse("aluno_detalhe", args=[aluno.pk]) if aluno else reverse("alunos_lista"),
         },
     ]
+    if mp_disponivel:
+        # É a promessa da página inicial (Pix e baixa automática), mas dá para começar sem
+        passos.append(
+            {
+                "feito": com_pix,
+                "titulo": "Receba por Pix (opcional)",
+                "texto": "Conecte o Mercado Pago: a cobrança sai com QR Code e a baixa é automática.",
+                "url": reverse("configuracoes"),
+            }
+        )
+    return passos

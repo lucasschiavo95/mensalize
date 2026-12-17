@@ -6,6 +6,16 @@
 @source "../templates";
 @source "../apps";
 
+/* Cor da marca: azul (confiança, dinheiro) que não se confunde com as cores de
+   situação (vermelho vencida, âmbar pendente, verde paga). Trocar aqui troca em tudo.
+   Branco sobre "marca" tem contraste de 6,7:1. */
+@theme {
+  --color-marca: #1d4ed8;
+  --color-marca-escuro: #1e40af;
+  --color-marca-claro: #eff6ff;
+  --color-marca-texto: #1e3a8a;
+}
+
 @layer base {
   /* A v4 tirou o cursor de mãozinha dos botões; o app foi feito com ele */
   button:not(:disabled),
@@ -87,9 +97,6 @@ form label > input[type=checkbox] {
   .acao {
     @apply inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50;
   }
-  .acao-principal {
-    @apply inline-flex min-h-9 items-center justify-center rounded-lg bg-black px-3 text-sm text-white hover:bg-gray-800;
-  }
   .acao-perigo {
     @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-red-700 hover:bg-red-50;
   }
@@ -103,7 +110,7 @@ form input[type=checkbox] {
   width: 1.25rem;
   height: 1.25rem;
   vertical-align: middle;
-  accent-color: #000;
+  accent-color: var(--color-marca);
 }
 form label + input[type=checkbox] {
   margin-left: 0.5rem;

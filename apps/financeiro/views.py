@@ -1,7 +1,7 @@
 import logging
 from urllib.parse import quote
 
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
@@ -110,6 +110,15 @@ def pagar(request, token):
             logger.warning("Pix da cobrança %s não gerado na página de pagamento: %s", cobranca.pk, e)
             erro_pix = True
     return render(request, "financeiro/pagar.html", {"c": cobranca, "sem_pix": sem_pix, "erro_pix": erro_pix})
+
+
+def pagar_situacao(request, token):
+    """Consultada pela página de pagamento a cada poucos segundos. Enquanto a cobrança
+    está pendente, responde 204 (o htmx não troca nada); paga ou cancelada, manda o aviso."""
+    cobranca = get_object_or_404(Cobranca.objects.only("status"), token_publico=token)
+    if cobranca.status == Cobranca.Status.PENDENTE:
+        return HttpResponse(status=204)
+    return render(request, "financeiro/_pagar_situacao.html", {"c": cobranca})
 
 
 def tem_pix(organizacao):

@@ -1,9 +1,11 @@
 """Uso no dia a dia: primeiro acesso, retorno das ações e o que cada tela mostra."""
 
 from datetime import date, timedelta
+from unittest import mock
 from urllib.parse import unquote
 
 from django.contrib.auth.models import User
+from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -230,3 +232,88 @@ class FormulariosTest(Base):
         self.assertIn(f'href="{reverse("alunos_lista")}" class="acao-discreta">Cancelar', novo)
         editar = self.client.get(reverse("aluno_editar", args=[aluno.pk])).content.decode()
         self.assertIn(f'href="{reverse("aluno_detalhe", args=[aluno.pk])}" class="acao-discreta">Cancelar', editar)
+
+
+class CadastroComPlanoTest(Base):
+    def test_cadastra_e_matricula_na_mesma_tela(self):
+        plano = self.plano()
+        dados = {"nome": "Bia", "matricula-plano": plano.pk, "matricula-dia_vencimento": 10}
+        resp = self.client.post(reverse("aluno_novo"), dados, follow=True)
+        aluno = Aluno.objects.get(nome="Bia")
+        self.assertRedirects(resp, reverse("aluno_detalhe", args=[aluno.pk]))
+        matricula = aluno.matriculas.get()
+        self.assertEqual((matricula.plano, matricula.dia_vencimento, matricula.inicio), (plano, 10, self.hoje))
+        self.assertContains(resp, "Bia cadastrado e matriculado. A primeira cobrança (R$ 150,00, vence")
+
+    def test_plano_sem_dia_nao_cadastra_nada(self):
+        plano = self.plano()
+        dados = {"nome": "Bia", "matricula-plano": plano.pk, "matricula-dia_vencimento": ""}
+        resp = self.client.post(reverse("aluno_novo"), dados)
+        self.assertContains(resp, "Escolha o dia do vencimento.")
+        self.assertFalse(Aluno.objects.filter(nome="Bia").exists())
+
+    def test_se_a_matricula_falhar_o_aluno_nao_fica_pela_metade(self):
+        plano = self.plano()
+        dados = {"nome": "Bia", "matricula-plano": plano.pk, "matricula-dia_vencimento": 10}
+        criar = mock.patch("apps.alunos.views.Matricula.objects.create", side_effect=DatabaseError("caiu"))
+        with criar, self.assertRaises(DatabaseError):
+            self.client.post(reverse("aluno_novo"), dados)
+        self.assertFalse(Aluno.objects.filter(nome="Bia").exists())
+
+    def test_sem_plano_so_cadastra(self):
+        self.plano()
+        self.client.post(reverse("aluno_novo"), {"nome": "Bia", "matricula-plano": "", "matricula-dia_vencimento": 10})
+        self.assertFalse(Aluno.objects.get(nome="Bia").matriculas.exists())
+
+    def test_secao_do_plano_so_aparece_ao_cadastrar_e_com_plano_ativo(self):
+        self.assertNotContains(self.client.get(reverse("aluno_novo")), "matricula-plano")  # ainda sem plano
+        plano = self.plano()
+        resp = self.client.get(reverse("aluno_novo"))
+        self.assertContains(resp, 'name="matricula-plano"')
+        self.assertContains(resp, "Escolher depois")
+        self.assertNotContains(resp, "Dia do vencimento <span")  # a seção já diz que é opcional
+        self.assertNotContains(self.client.get(reverse("aluno_editar", args=[self.aluno().pk])), "matricula-plano")
+        plano.ativo = False
+        plano.save()
+        self.assertNotContains(self.client.get(reverse("aluno_novo")), "matricula-plano")
+
+
+class ConfirmacaoDoPagamentoTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.c = self.cobranca(self.matricula(self.aluno(), self.plano()), self.hoje + timedelta(days=5))
+        self.c.pix_copia_cola = "00020126-codigo-pix"
+        self.c.pix_expira_em = timezone.now() + timedelta(days=1)
+        self.c.save()
+        self.client.logout()
+        self.situacao = reverse("pagar_situacao", args=[self.c.token_publico])
+
+    def test_pagina_com_pix_consulta_a_situacao_sozinha(self):
+        resp = self.client.get(reverse("pagar", args=[self.c.token_publico]))
+        self.assertContains(resp, f'hx-get="{self.situacao}" hx-trigger="every 5s"')
+        self.assertContains(resp, "Pague com Pix")
+        self.assertContains(resp, '<p class="font-semibold">Studio</p>')  # para quem está pagando
+        self.assertNotContains(resp, "Recarregue")
+
+    def test_pendente_nao_troca_nada(self):
+        self.assertEqual(self.client.get(self.situacao).status_code, 204)
+
+    def test_paga_mostra_a_confirmacao(self):
+        self.c.status = Cobranca.Status.PAGA
+        self.c.save()
+        self.assertContains(self.client.get(self.situacao), "Pagamento confirmado")
+
+    def test_cancelada_avisa(self):
+        self.c.status = Cobranca.Status.CANCELADA
+        self.c.save()
+        self.assertContains(self.client.get(self.situacao), "Esta cobrança foi cancelada.")
+
+    def test_token_inexistente(self):
+        self.assertEqual(self.client.get(reverse("pagar_situacao", args=["nao-existe"])).status_code, 404)
+
+
+class MarcaTest(Base):
+    def test_favicon_e_logo(self):
+        self.client.logout()
+        self.assertContains(self.client.get(reverse("dashboard")), 'rel="icon" href="/static/img/logo.svg"')
+        self.assertContains(self.client.get(reverse("login")), "img/logo.svg")

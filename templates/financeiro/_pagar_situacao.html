@@ -1,0 +1,7 @@
+<div id="situacao" role="status" class="mt-6 rounded-lg px-3 py-3 {% if c.status == 'paga' %}bg-green-50 text-green-800{% else %}bg-gray-50 text-gray-600{% endif %}">
+  {% if c.status == "paga" %}
+    <p class="font-semibold">✓ Pagamento confirmado. Obrigado!</p>
+  {% else %}
+    <p>Esta cobrança foi cancelada.</p>
+  {% endif %}
+</div>
