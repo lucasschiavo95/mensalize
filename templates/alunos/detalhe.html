@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% load dinheiro %}
+{% load dinheiro telefone %}
 {% block content %}
 <div class="flex items-center justify-between mb-1">
   <h1 class="text-2xl font-semibold">{{ aluno.nome }}{% if not aluno.ativo %} <span class="align-middle text-xs font-normal bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}</h1>
   <a href="{% url 'aluno_editar' aluno.pk %}" class="acao">Editar</a>
 </div>
-<p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
+<p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|telefone|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
 
 <div class="grid grid-cols-3 gap-3 mb-6 text-sm">
   <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Em aberto</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.em_aberto|reais }}</p></div>

@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 
+from . import telefone
 from .models import Aluno, Matricula, Plano
 
 
@@ -11,12 +12,54 @@ def em_reais(centavos: int) -> Decimal:
     return Decimal(centavos).scaleb(-2)
 
 
+def campo_telefone():
+    return forms.TextInput(
+        attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel", "placeholder": "(11) 99999-0000"}
+    )
+
+
+def sem_ativo_ao_criar(form):
+    """Tudo nasce ativo: a caixa "ativo" só aparece ao editar."""
+    if not form.instance.pk:
+        del form.fields["ativo"]
+
+
 class AlunoForm(forms.ModelForm):
     class Meta:
         model = Aluno
         fields = ["nome", "telefone", "email", "responsavel_nome", "responsavel_telefone", "responsavel_email", "ativo"]
-        help_texts = {"responsavel_email": "Usado no Pix. Se vazio, usa o e-mail do aluno."}
-        labels = {"email": "E-mail"}
+        help_texts = {
+            "telefone": "Com DDD. A cobrança no WhatsApp vai para este número, se não houver responsável.",
+            "responsavel_nome": "Quem paga, se não for o próprio aluno.",
+            "responsavel_telefone": "Se preenchido, a cobrança no WhatsApp vai para este número.",
+            "responsavel_email": "Usado no Pix. Se vazio, usa o e-mail do aluno.",
+            "ativo": "Aluno inativo não recebe cobranças.",
+        }
+        labels = {
+            "email": "E-mail",
+            "ativo": "Aluno ativo",
+        }
+        widgets = {"telefone": campo_telefone(), "responsavel_telefone": campo_telefone()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        sem_ativo_ao_criar(self)
+        for campo in ("telefone", "responsavel_telefone"):  # cadastros antigos, só com dígitos
+            self.initial[campo] = telefone.formatar(self.initial.get(campo, ""))
+
+    def _limpar_telefone(self, campo):
+        valor = self.cleaned_data.get(campo, "")
+        if not valor:
+            return ""
+        if not telefone.digitos(valor):
+            raise forms.ValidationError("Digite o telefone com DDD, por exemplo (11) 99999-0000.")
+        return telefone.formatar(valor)
+
+    def clean_telefone(self):
+        return self._limpar_telefone("telefone")
+
+    def clean_responsavel_telefone(self):
+        return self._limpar_telefone("responsavel_telefone")
 
 
 class PlanoForm(forms.ModelForm):
@@ -25,9 +68,11 @@ class PlanoForm(forms.ModelForm):
     class Meta:
         model = Plano
         fields = ["nome", "ativo"]
+        labels = {"ativo": "Plano ativo"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        sem_ativo_ao_criar(self)
         if self.instance.pk:
             self.fields["valor"].initial = em_reais(self.instance.valor_centavos)
 
@@ -83,7 +128,7 @@ class MatriculaEditarForm(DescontoEmReaisMixin):
         model = Matricula
         fields = ["plano", "dia_vencimento", "desconto", "fim"]
         widgets = {"fim": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
-        labels = {**LABELS_MATRICULA, "fim": "Termina em (opcional)"}
+        labels = {**LABELS_MATRICULA, "fim": "Termina em"}
         help_texts = {"dia_vencimento": "De 1 a 28."}
 
     def __init__(self, *args, organizacao, **kwargs):

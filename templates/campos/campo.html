@@ -1,0 +1,17 @@
+{% comment %}
+Um campo de formulário ({{ form.as_div }}). Rótulo sem dois-pontos; quase tudo é
+obrigatório, então só os campos opcionais são marcados. Caixa de seleção vem antes do texto.
+{% endcomment %}
+{% if field.widget_type == "checkbox" %}
+  <label class="flex items-center gap-2" for="{{ field.id_for_label }}">{{ field }}<span>{{ field.label }}</span></label>
+  {% if field.help_text %}<div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+  {{ field.errors }}
+{% else %}
+  {% if field.use_fieldset %}<fieldset{% if field.aria_describedby %} aria-describedby="{{ field.aria_describedby }}"{% endif %}>{% endif %}
+  {% if field.label %}
+    <{% if field.use_fieldset %}legend{% else %}label{% endif %}{% if field.id_for_label and not field.use_fieldset %} for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}{% if not field.field.required %} <span class="text-gray-500">(opcional)</span>{% endif %}</{% if field.use_fieldset %}legend{% else %}label{% endif %}>
+  {% endif %}
+  {% if field.help_text %}<div class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</div>{% endif %}
+  {{ field.errors }}
+  {{ field }}{% if field.use_fieldset %}</fieldset>{% endif %}
+{% endif %}

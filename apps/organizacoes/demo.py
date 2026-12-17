@@ -83,11 +83,11 @@ def criar_demo(usuario: str, senha: str, hoje: date | None = None) -> Organizaca
         aluno = Aluno.objects.create(
             organizacao=org,
             nome=nome,
-            telefone=f"1190000{i:04d}",
+            telefone=f"(11) 90000-{i:04d}",
             email="" if responsavel else _email(nome),
             responsavel_nome=responsavel,
             responsavel_email=_email(responsavel) if responsavel else "",
-            responsavel_telefone=f"1190001{i:04d}" if responsavel else "",
+            responsavel_telefone=f"(11) 90001-{i:04d}" if responsavel else "",
         )
         plano = planos[0] if i % 3 else planos[1]
         if i in (4, 15):

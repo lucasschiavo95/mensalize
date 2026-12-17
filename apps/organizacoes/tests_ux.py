@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.alunos.models import Aluno, Matricula, Plano
+from apps.alunos.telefone import formatar
 from apps.financeiro.models import Cobranca
 from apps.financeiro.tests_mercadopago import conectar
 
@@ -179,3 +180,53 @@ class MenuTest(Base):
 
     def test_painel_no_celular(self):
         self.assertContains(self.client.get("/"), 'aria-current="page">Painel</a>')
+
+
+class TelefoneTest(Base):
+    def test_formata_o_que_o_dono_digitar(self):
+        for digitado, esperado in [
+            ("11999990000", "(11) 99999-0000"),
+            ("+55 (21) 98765 4321", "(21) 98765-4321"),
+            ("011 3333-4444", "(11) 3333-4444"),
+            ("1234", "1234"),  # não é telefone com DDD: fica como veio
+        ]:
+            self.assertEqual(formatar(digitado), esperado)
+
+    def test_cadastro_guarda_formatado_e_ficha_mostra(self):
+        resp = self.client.post(reverse("aluno_novo"), {"nome": "Bia", "telefone": "+55 21 987654321"}, follow=True)
+        self.assertEqual(Aluno.objects.get(nome="Bia").telefone, "(21) 98765-4321")
+        self.assertContains(resp, "(21) 98765-4321")
+
+    def test_telefone_sem_ddd_e_recusado(self):
+        resp = self.client.post(reverse("aluno_novo"), {"nome": "Bia", "telefone": "98765-4321"})
+        self.assertContains(resp, "Digite o telefone com DDD")
+        self.assertFalse(Aluno.objects.filter(nome="Bia").exists())
+
+    def test_cadastro_antigo_so_com_digitos_aparece_formatado(self):
+        aluno = self.aluno()  # telefone "11999990000"
+        self.assertContains(self.client.get(reverse("aluno_detalhe", args=[aluno.pk])), "(11) 99999-0000")
+        self.assertContains(self.client.get(reverse("aluno_editar", args=[aluno.pk])), 'value="(11) 99999-0000"')
+
+
+class FormulariosTest(Base):
+    def test_rotulo_sem_dois_pontos_e_opcionais_marcados(self):
+        html = self.client.get(reverse("aluno_novo")).content.decode()
+        self.assertNotIn(":</label>", html)
+        self.assertIn('<label for="id_nome">Nome</label>', html)
+        self.assertIn('E-mail <span class="text-gray-500">(opcional)</span>', html)
+
+    def test_ativo_so_aparece_ao_editar(self):
+        aluno, plano = self.aluno(), self.plano()
+        self.assertNotContains(self.client.get(reverse("aluno_novo")), 'name="ativo"')
+        self.assertNotContains(self.client.get(reverse("planos_lista")), 'name="ativo"')
+        self.assertContains(self.client.get(reverse("aluno_editar", args=[aluno.pk])), 'name="ativo"')
+        self.assertContains(self.client.get(reverse("plano_editar", args=[plano.pk])), 'name="ativo"')
+        self.client.post(reverse("aluno_novo"), {"nome": "Bia"})
+        self.assertTrue(Aluno.objects.get(nome="Bia").ativo)
+
+    def test_cancelar_volta_para_onde_veio(self):
+        aluno = self.aluno()
+        novo = self.client.get(reverse("aluno_novo")).content.decode()
+        self.assertIn(f'href="{reverse("alunos_lista")}" class="acao-discreta">Cancelar', novo)
+        editar = self.client.get(reverse("aluno_editar", args=[aluno.pk])).content.decode()
+        self.assertIn(f'href="{reverse("aluno_detalhe", args=[aluno.pk])}" class="acao-discreta">Cancelar', editar)

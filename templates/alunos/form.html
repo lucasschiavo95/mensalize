@@ -4,7 +4,10 @@
   <h1 class="text-xl font-semibold mb-4">{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %}</h1>
   <form method="post">{% csrf_token %}
     {{ form.as_div }}
-    <button class="bg-black text-white rounded-lg px-4 py-2">Salvar</button>
+    <div class="flex gap-3 items-center">
+      <button class="bg-black text-white rounded-lg px-4 py-2">Salvar</button>
+      <a href="{% if aluno %}{% url 'aluno_detalhe' aluno.pk %}{% else %}{% url 'alunos_lista' %}{% endif %}" class="acao-discreta">Cancelar</a>
+    </div>
   </form>
 </div>
 {% endblock %}

@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.forms",  # templates dos campos de formulário, para o FORM_RENDERER
     "django_htmx",
     "apps.organizacoes",
     "apps.alunos",
@@ -99,6 +100,9 @@ TEMPLATES = [
         },
     },
 ]
+
+# Formulários com os templates do projeto (rótulo sem dois-pontos, campos opcionais marcados)
+FORM_RENDERER = "config.formularios.Formularios"
 
 WSGI_APPLICATION = "config.wsgi.application"
 
