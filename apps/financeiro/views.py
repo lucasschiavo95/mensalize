@@ -1,3 +1,4 @@
+import logging
 from urllib.parse import quote
 
 from django.http import HttpResponseBadRequest
@@ -9,10 +10,12 @@ from django.views.decorators.http import require_POST
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
-from .gateways.base import GatewayErro
-from .models import Cobranca
+from .gateways.base import GatewayErro, PixNaoConfigurado
+from .models import Cobranca, ContaMercadoPago
 from .services import BaixaInvalida, cancelar_cobranca, criar_pix, dar_baixa_manual, desfazer_baixa
 from .templatetags.dinheiro import reais
+
+logger = logging.getLogger(__name__)
 
 
 @requer_organizacao
@@ -30,14 +33,15 @@ def cobrancas_lista(request):
     elif status in Cobranca.Status.values:
         cobrancas = cobrancas.filter(status=status)
     cobrancas = paginar(request, cobrancas)
+    com_pix = tem_pix(request.organizacao)
     for c in cobrancas:
-        c.link_whatsapp = _link_whatsapp(request, c)
+        c.link_whatsapp = _link_whatsapp(request, c, com_pix)
     return render(request, "financeiro/cobrancas.html", {"cobrancas": cobrancas, "status": status})
 
 
 def _linha(request, cobranca, erro=""):
     """Renderiza a linha de uma cobrança (usada pelas ações via HTMX)."""
-    cobranca.link_whatsapp = _link_whatsapp(request, cobranca)
+    cobranca.link_whatsapp = _link_whatsapp(request, cobranca, tem_pix(request.organizacao))
     contexto = "aluno" if request.POST.get("contexto") == "aluno" else ""
     return render(request, "financeiro/_linha_cobranca.html", {"c": cobranca, "contexto": contexto, "erro": erro})
 
@@ -94,25 +98,37 @@ def pagar(request, token):
     cobranca = get_object_or_404(
         Cobranca.objects.select_related("matricula__aluno", "organizacao"), token_publico=token
     )
-    erro_pix = ""
+    sem_pix = erro_pix = False
     if cobranca.status == Cobranca.Status.PENDENTE and not cobranca.pix_valido:
         # Gera (ou regenera, se expirou) o Pix na hora em que a pessoa abre a página
         try:
             cobranca = criar_pix(cobranca.pk)
+        except PixNaoConfigurado:
+            sem_pix = True
         except GatewayErro as e:
-            erro_pix = str(e)
-    return render(request, "financeiro/pagar.html", {"c": cobranca, "erro_pix": erro_pix})
+            # O motivo (ex.: falta o e-mail do aluno) é para quem cobra, não para quem paga
+            logger.warning("Pix da cobrança %s não gerado na página de pagamento: %s", cobranca.pk, e)
+            erro_pix = True
+    return render(request, "financeiro/pagar.html", {"c": cobranca, "sem_pix": sem_pix, "erro_pix": erro_pix})
 
 
-def _link_whatsapp(request, c):
+def tem_pix(organizacao):
+    """O negócio conectou o Mercado Pago (as cobranças saem com Pix)."""
+    return ContaMercadoPago.objects.filter(organizacao=organizacao).exists()
+
+
+def _link_whatsapp(request, c, com_pix):
     telefone = "".join(ch for ch in c.matricula.aluno.telefone_cobranca if ch.isdigit())
     if not telefone:
         return ""
     if not telefone.startswith("55"):
         telefone = "55" + telefone
-    url = request.build_absolute_uri(reverse("pagar", args=[c.token_publico]))
-    texto = (
-        f"Olá! A mensalidade de {c.matricula.aluno.nome} ({reais(c.valor_centavos)}) "
-        f"vence em {c.vencimento:%d/%m}. Para pagar via Pix: {url}"
-    )
+    texto = f"Olá! A mensalidade de {c.matricula.aluno.nome} ({reais(c.valor_centavos)}) "
+    texto += "venceu" if c.vencida else "vence"
+    texto += f" em {c.vencimento:%d/%m}."
+    if com_pix:
+        texto += " Para pagar via Pix: " + request.build_absolute_uri(reverse("pagar", args=[c.token_publico]))
+    else:
+        # Sem Pix, a página só diria para combinar o pagamento: melhor não mandar link
+        texto += " Qualquer dúvida, é só responder esta mensagem."
     return f"https://wa.me/{telefone}?text={quote(texto)}"

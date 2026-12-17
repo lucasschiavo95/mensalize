@@ -230,9 +230,13 @@ class CriarPixTest(BaseMP):
     def test_pagina_publica_com_erro_do_gateway_nao_quebra(self, post):
         conectar(self.org)
         post.return_value = resposta(400, {"message": "erro"})
-        resp = self.client.get(reverse("pagar", args=[self.cobranca.token_publico]))
+        with self.assertLogs("apps.financeiro.views", "WARNING") as logs:
+            resp = self.client.get(reverse("pagar", args=[self.cobranca.token_publico]))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "não aceitou gerar o Pix")
+        # quem paga vê uma mensagem simples; o motivo técnico fica no log para quem cobra
+        self.assertContains(resp, "Não deu para gerar o código Pix agora")
+        self.assertNotContains(resp, "não aceitou gerar o Pix")
+        self.assertIn("não aceitou gerar o Pix", logs.output[0])
 
 
 class AssinaturaTest(TestCase):

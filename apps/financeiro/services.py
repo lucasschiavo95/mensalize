@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from apps.alunos.models import Matricula
 
-from .gateways.base import GatewayErro
+from .gateways.base import GatewayErro, PixNaoConfigurado
 from .gateways.mercadopago import MercadoPagoGateway, renovar_token
 from .models import Cobranca, ContaMercadoPago, EventoWebhook
 
@@ -33,7 +33,17 @@ def _mes_seguinte(d: date, dia: int) -> date:
 MAX_MESES_POR_EXECUCAO = 12
 
 
-def gerar_cobrancas(hoje: date | None = None) -> int:
+def primeiro_vencimento(matricula) -> date:
+    """Vencimento da primeira cobrança de uma matrícula nova (ou reativada)."""
+    return proximo_vencimento(matricula.dia_vencimento, max(matricula.inicio, matricula.cobrar_a_partir_de))
+
+
+def quando_gera(vencimento: date) -> date:
+    """Dia em que a rotina cria a cobrança deste vencimento."""
+    return vencimento - timedelta(days=settings.DIAS_ANTECEDENCIA_COBRANCA)
+
+
+def gerar_cobrancas(hoje: date | None = None, matriculas=None) -> int:
     """Cria as cobranças que vencem até hoje + antecedência, inclusive meses perdidos.
 
     Para cada matrícula ativa de aluno ativo, parte da competência seguinte à
@@ -44,13 +54,17 @@ def gerar_cobrancas(hoje: date | None = None) -> int:
     Nunca cobra antes de `cobrar_a_partir_de` (data do cadastro ou da reativação),
     nem depois do fim da matrícula. Idempotente: a constraint única
     (matricula, competencia) impede duplicatas.
+
+    `matriculas` restringe a algumas (ex.: a que acabou de ser criada, para a
+    primeira cobrança aparecer na hora em vez de esperar a rotina).
     """
     hoje = hoje or timezone.localdate()
     limite = hoje + timedelta(days=settings.DIAS_ANTECEDENCIA_COBRANCA)
     criadas = 0
 
     matriculas = (
-        Matricula.objects.filter(status=Matricula.Status.ATIVA, aluno__ativo=True)
+        (Matricula.objects.all() if matriculas is None else matriculas)
+        .filter(status=Matricula.Status.ATIVA, aluno__ativo=True)
         .select_related("plano")
         .annotate(ultima_competencia=Max("cobrancas__competencia"))
     )
@@ -168,7 +182,7 @@ def criar_pix(cobranca_id: int) -> Cobranca:
             return cobranca
         gateway = gateway_da_organizacao(cobranca.organizacao)
         if gateway is None:
-            raise GatewayErro("O recebimento por Pix ainda não foi configurado.")
+            raise PixNaoConfigurado("O recebimento por Pix ainda não foi configurado.")
         pix = gateway.criar_pix(cobranca)
         cobranca.gateway_id = pix.gateway_id
         cobranca.pix_copia_cola = pix.copia_cola

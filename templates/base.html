@@ -9,19 +9,27 @@
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body class="bg-gray-50 text-gray-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="bg-gray-50 text-gray-900 {% if user.is_authenticated and request.organizacao %}pb-14 sm:pb-0{% endif %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   {% if user.is_authenticated and request.organizacao %}
-  <nav class="bg-white border-b border-gray-200">
-    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap gap-x-4 gap-y-0 items-center text-sm">
-      <a href="{% url 'dashboard' %}" class="font-semibold py-2">{{ request.organizacao.nome }}</a>
-      <a href="{% url 'alunos_lista' %}" class="text-gray-600 hover:text-black py-2">Alunos</a>
-      <a href="{% url 'planos_lista' %}" class="text-gray-600 hover:text-black py-2">Planos</a>
-      <a href="{% url 'cobrancas_lista' %}" class="text-gray-600 hover:text-black py-2">Cobranças</a>
-      <a href="{% url 'configuracoes' %}" class="text-gray-600 hover:text-black py-2">Configurações</a>
-      <form method="post" action="{% url 'logout' %}" class="ml-auto">{% csrf_token %}
+  {% comment %}
+    Computador: menu no topo. Celular: só o nome e "Sair" no topo, e as seções numa
+    barra fixa embaixo, ao alcance do polegar. Nos dois, a seção atual fica marcada.
+  {% endcomment %}
+  <nav class="bg-white border-b border-gray-200" aria-label="Menu principal">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex items-center gap-x-4 text-sm">
+      <a href="{% url 'dashboard' %}" class="min-w-0 font-semibold py-2 truncate {% if secao == "painel" %}sm:underline sm:underline-offset-8 sm:decoration-2{% endif %}" {% if secao == "painel" %}aria-current="page"{% endif %}>{{ request.organizacao.nome }}</a>
+      {% for nome, rotulo, url in menu %}
+      <a href="{{ url }}" class="hidden sm:inline py-2 {% if secao == nome %}text-black font-medium underline underline-offset-8 decoration-2{% else %}text-gray-600 hover:text-black{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+      {% endfor %}
+      <form method="post" action="{% url 'logout' %}" class="ml-auto shrink-0">{% csrf_token %}
         <button class="text-gray-500 hover:text-black py-2 pl-2">Sair</button>
       </form>
     </div>
+  </nav>
+  <nav class="sm:hidden fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-gray-200 bg-white text-xs" aria-label="Seções">
+    {% for nome, rotulo, url, curto in menu_celular %}
+    <a href="{{ url }}" class="flex min-h-14 items-center justify-center border-t-2 px-1 text-center {% if secao == nome %}border-black font-semibold text-black{% else %}border-transparent text-gray-600{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ curto }}</a>
+    {% endfor %}
   </nav>
   {% endif %}
   <main class="max-w-5xl mx-auto px-4 py-6">

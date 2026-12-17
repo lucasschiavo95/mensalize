@@ -1,29 +1,69 @@
 {% extends "base.html" %}
 {% load dinheiro %}
 {% block content %}
+{% if passos %}
+<section class="mb-8 rounded-xl bg-white p-5 shadow-sm" aria-labelledby="primeiros-passos">
+  <h1 id="primeiros-passos" class="text-xl font-semibold">Primeiros passos</h1>
+  <p class="mt-1 text-sm text-gray-600">Três passos e a primeira cobrança sai sozinha.</p>
+  <ol class="mt-4 space-y-3">
+    {% for p in passos %}
+    <li class="flex items-start gap-3">
+      <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold {% if p.feito %}bg-green-700 text-white{% else %}border border-gray-300 text-gray-600{% endif %}" aria-hidden="true">{% if p.feito %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+      <span class="min-w-0 flex-1">
+        {% if p.feito %}
+          <span class="block text-sm text-gray-500 line-through">{{ p.titulo }}</span><span class="sr-only"> (feito)</span>
+        {% else %}
+          <a href="{{ p.url }}" class="block text-sm font-medium underline">{{ p.titulo }}</a>
+          <span class="block text-sm text-gray-600">{{ p.texto }}</span>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
 {% if convidar_mercadopago %}
 <a href="{% url 'configuracoes' %}" class="block mb-6 rounded-xl bg-sky-50 text-sky-900 px-4 py-3 text-sm">
   <strong>Receba por Pix automaticamente:</strong> conecte sua conta do Mercado Pago. As cobranças passam a sair com QR Code e a baixa é automática. →
 </a>
 {% endif %}
-<h1 class="text-2xl font-semibold mb-4">Resumo do mês</h1>
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-  <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">Recebido</p><p class="text-2xl font-semibold">{{ resumo.recebido|reais }}</p></div>
-  <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">A receber</p><p class="text-2xl font-semibold">{{ resumo.pendente|reais }}</p></div>
-  <div class="bg-white p-4 rounded-xl shadow-sm"><p class="text-sm text-gray-500">Inadimplentes</p><p class="text-2xl font-semibold">{{ resumo.inadimplentes }}</p></div>
+{% if passos %}<h2 class="text-lg font-semibold mb-3">Resumo do mês</h2>{% else %}<h1 class="text-2xl font-semibold mb-4">Resumo do mês</h1>{% endif %}
+{# No celular os três números ficam em linhas finas, para a lista de atrasados aparecer logo #}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-8">
+  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Recebido</p><p class="text-lg sm:text-2xl font-semibold">{{ resumo.recebido|reais }}</p></div>
+  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">A receber</p><p class="text-lg sm:text-2xl font-semibold">{{ resumo.pendente|reais }}</p></div>
+  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Inadimplentes</p><p class="text-lg sm:text-2xl font-semibold {% if resumo.inadimplentes %}text-red-700{% endif %}">{{ resumo.inadimplentes }}</p></div>
 </div>
-<div class="grid md:grid-cols-2 gap-6">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
   <section>
-    <h2 class="font-semibold mb-2">Em atraso</h2>
+    <div class="flex items-baseline justify-between mb-2">
+      <h2 class="font-semibold">Em atraso</h2>
+      {% if vencidas %}<a href="{% url 'cobrancas_lista' %}?status=vencidas" class="text-sm underline py-1">Ver todas</a>{% endif %}
+    </div>
     <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
-      {% for c in vencidas %}<li class="p-3 flex justify-between text-sm"><span>{{ c.matricula.aluno }}</span><span>{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span></li>
+      {% for c in vencidas %}
+      <li class="flex items-center gap-2 pr-3 text-sm min-w-0">
+        {# No celular o valor desce para baixo do nome, para caber o botão do WhatsApp #}
+        <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}#historico" class="flex min-w-0 flex-1 flex-col p-3 hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+          <span class="truncate">{{ c.matricula.aluno }}</span>
+          <span class="whitespace-nowrap text-gray-600">{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span>
+        </a>
+        {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="acao" aria-label="Cobrar {{ c.matricula.aluno }} no WhatsApp">WhatsApp</a>{% endif %}
+      </li>
       {% empty %}<li class="p-3 text-sm text-gray-500">Ninguém em atraso.</li>{% endfor %}
     </ul>
   </section>
   <section>
-    <h2 class="font-semibold mb-2">Próximos vencimentos</h2>
+    <div class="flex items-baseline justify-between mb-2">
+      <h2 class="font-semibold">Próximos vencimentos</h2>
+      {% if proximas %}<a href="{% url 'cobrancas_lista' %}?status=pendente" class="text-sm underline py-1">Ver todas</a>{% endif %}
+    </div>
     <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
-      {% for c in proximas %}<li class="p-3 flex justify-between text-sm"><span>{{ c.matricula.aluno }}</span><span>{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span></li>
+      {% for c in proximas %}
+      <li><a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}#historico" class="p-3 flex justify-between gap-2 text-sm hover:bg-gray-50">
+        <span class="truncate">{{ c.matricula.aluno }}</span>
+        <span class="whitespace-nowrap text-gray-600">{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span>
+      </a></li>
       {% empty %}<li class="p-3 text-sm text-gray-500">Nenhuma cobrança pendente.</li>{% endfor %}
     </ul>
   </section>

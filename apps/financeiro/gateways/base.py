@@ -10,7 +10,11 @@ from typing import Protocol
 
 
 class GatewayErro(Exception):
-    """Falha ao falar com o gateway. A mensagem pode ser mostrada ao usuário."""
+    """Falha ao falar com o gateway. A mensagem pode ser mostrada a quem cobra."""
+
+
+class PixNaoConfigurado(GatewayErro):
+    """O negócio ainda não conectou um gateway: não há Pix para gerar."""
 
 
 @dataclass

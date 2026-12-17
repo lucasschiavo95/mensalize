@@ -13,7 +13,7 @@
   <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Já pago</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.pago|reais }}</p></div>
 </div>
 
-<div class="grid md:grid-cols-2 gap-6 mb-8">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
   <section>
     <h2 class="font-semibold mb-2">Matrículas</h2>
     <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
@@ -41,16 +41,19 @@
           {% endif %}
         </div>
       </li>
-      {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas.</li>{% endfor %}
+      {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas. Escolha o plano em Nova matrícula para começar a cobrar.</li>{% endfor %}
     </ul>
   </section>
-  <section class="bg-white p-4 rounded-xl shadow-sm self-start">
-    <h2 class="font-semibold mb-2">Nova matrícula</h2>
-    <form method="post">{% csrf_token %}
+  {# Recolhida quando o aluno já tem matrícula: no celular, o histórico (com "Dar baixa") fica à vista #}
+  <details class="bg-white rounded-xl shadow-sm self-start group" {% if not matriculas or form.errors %}open{% endif %}>
+    <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold">
+      Nova matrícula <span class="text-sm font-normal text-gray-500 group-open:hidden" aria-hidden="true">Abrir +</span>
+    </summary>
+    <form method="post" class="px-4 pb-4">{% csrf_token %}
       {{ form.as_div }}
       <button class="bg-black text-white rounded-lg px-4 py-2 text-sm">Matricular</button>
     </form>
-  </section>
+  </details>
 </div>
 
 <h2 id="historico" class="font-semibold mb-2 scroll-mt-4">Histórico de cobranças</h2>
@@ -66,7 +69,7 @@
   </tr></thead>
   <tbody class="divide-y divide-gray-200">
     {% for c in cobrancas %}{% include "financeiro/_linha_cobranca.html" with contexto="aluno" %}
-    {% empty %}<tr><td colspan="5" class="p-3 text-gray-500">Nenhuma cobrança gerada ainda.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="5" class="p-3 text-gray-500">Nenhuma cobrança gerada ainda.{% if matriculas %} Cada uma aparece aqui alguns dias antes do vencimento.{% endif %}</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>

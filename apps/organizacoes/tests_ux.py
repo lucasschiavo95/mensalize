@@ -1,0 +1,181 @@
+"""Uso no dia a dia: primeiro acesso, retorno das ações e o que cada tela mostra."""
+
+from datetime import date, timedelta
+from urllib.parse import unquote
+
+from django.contrib.auth.models import User
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.alunos.models import Aluno, Matricula, Plano
+from apps.financeiro.models import Cobranca
+from apps.financeiro.tests_mercadopago import conectar
+
+from .models import Membro, Organizacao
+
+
+class Base(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("dona", password="senha-forte-123")
+        self.org = Organizacao.objects.create(nome="Studio", slug="studio")
+        Membro.objects.create(organizacao=self.org, usuario=self.user)
+        self.client.force_login(self.user)
+        self.hoje = timezone.localdate()
+
+    def plano(self, valor=15000):
+        return Plano.objects.create(organizacao=self.org, nome="Mensal", valor_centavos=valor)
+
+    def aluno(self, nome="Ana", **campos):
+        return Aluno.objects.create(organizacao=self.org, nome=nome, telefone="11999990000", **campos)
+
+    def matricula(self, aluno, plano, dia=10):
+        return Matricula.objects.create(
+            organizacao=self.org, aluno=aluno, plano=plano, dia_vencimento=dia, inicio=date(2026, 1, 1)
+        )
+
+    def cobranca(self, matricula, vencimento, status=Cobranca.Status.PENDENTE):
+        return Cobranca.objects.create(
+            organizacao=self.org,
+            matricula=matricula,
+            competencia=vencimento.replace(day=1),
+            valor_centavos=matricula.plano.valor_centavos,
+            vencimento=vencimento,
+            status=status,
+        )
+
+
+class PrimeirosPassosTest(Base):
+    def test_negocio_novo_ve_os_tres_passos(self):
+        resp = self.client.get("/")
+        self.assertContains(resp, "Primeiros passos")
+        self.assertContains(resp, reverse("planos_lista"))
+        self.assertContains(resp, reverse("aluno_novo"))
+
+    def test_passos_feitos_ficam_marcados(self):
+        self.plano()
+        aluno = self.aluno()
+        resp = self.client.get("/")
+        self.assertContains(resp, "(feito)", count=2)
+        # o terceiro passo leva direto à ficha do aluno, onde se matricula
+        self.assertContains(resp, reverse("aluno_detalhe", args=[aluno.pk]))
+
+    def test_some_depois_da_primeira_matricula(self):
+        self.matricula(self.aluno(), self.plano())
+        self.assertNotContains(self.client.get("/"), "Primeiros passos")
+
+
+class MatricularTest(Base):
+    def matricular(self, aluno, plano, dia):
+        url = reverse("aluno_detalhe", args=[aluno.pk])
+        dados = {"plano": plano.pk, "dia_vencimento": dia, "desconto": "0", "inicio": self.hoje.isoformat()}
+        return self.client.post(url, dados, follow=True)
+
+    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
+    def test_cobranca_no_prazo_aparece_na_hora(self):
+        aluno, plano = self.aluno(), self.plano()
+        resp = self.matricular(aluno, plano, 10)
+        self.assertEqual(Cobranca.objects.filter(matricula__aluno=aluno).count(), 1)
+        self.assertContains(resp, "Matrícula criada. A primeira cobrança (R$ 150,00")
+        self.assertContains(resp, "já está no histórico abaixo")
+
+    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=0)
+    def test_cobranca_fora_do_prazo_diz_quando_aparece(self):
+        aluno, plano = self.aluno(), self.plano()
+        dia = self.hoje.day + 1 if self.hoje.day < 28 else 1  # vence depois de hoje
+        resp = self.matricular(aluno, plano, dia)
+        self.assertFalse(Cobranca.objects.filter(matricula__aluno=aluno).exists())
+        vencimento = Matricula.objects.get(aluno=aluno).cobrar_a_partir_de
+        primeiro = (
+            self.hoje.replace(day=dia)
+            if dia > self.hoje.day
+            else date(self.hoje.year + (self.hoje.month == 12), self.hoje.month % 12 + 1, dia)
+        )
+        self.assertEqual(vencimento, self.hoje)
+        self.assertContains(resp, f"vence {primeiro:%d/%m}) aparece aqui em {primeiro:%d/%m}")
+
+    def test_aluno_inativo_avisa_que_nao_cobra(self):
+        aluno, plano = self.aluno(ativo=False), self.plano()
+        resp = self.matricular(aluno, plano, 10)
+        self.assertContains(resp, "O aluno está inativo")
+        self.assertFalse(Cobranca.objects.exists())
+
+    def test_cadastrar_aluno_diz_o_proximo_passo(self):
+        resp = self.client.post(reverse("aluno_novo"), {"nome": "Bia", "telefone": "", "ativo": "on"}, follow=True)
+        self.assertContains(resp, "Bia cadastrado. Agora escolha o plano em Nova matrícula.")
+
+    def test_formulario_de_matricula_recolhido_quando_ja_tem_matricula(self):
+        aluno, plano = self.aluno(), self.plano()
+        url = reverse("aluno_detalhe", args=[aluno.pk])
+        self.assertContains(
+            self.client.get(url), '<details class="bg-white rounded-xl shadow-sm self-start group" open>'
+        )
+        self.matricula(aluno, plano)
+        self.assertNotContains(self.client.get(url), 'self-start group" open>')
+
+
+class PainelEmAtrasoTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.ana = self.aluno()
+        self.vencida = self.cobranca(self.matricula(self.ana, self.plano()), self.hoje - timedelta(days=3))
+
+    def test_atrasado_leva_ao_aluno_e_tem_whatsapp(self):
+        resp = self.client.get("/")
+        self.assertContains(resp, reverse("aluno_detalhe", args=[self.ana.pk]) + "#historico")
+        self.assertContains(resp, "https://wa.me/5511999990000")
+        self.assertContains(resp, reverse("cobrancas_lista") + "?status=vencidas")
+
+    def test_whatsapp_sem_pix_nao_manda_link_de_pagamento(self):
+        texto = unquote(self.client.get("/").content.decode())
+        self.assertIn(f"venceu em {self.vencida.vencimento:%d/%m}. Qualquer dúvida", texto)
+        self.assertNotIn("/pagar/", texto)
+
+    def test_whatsapp_com_pix_manda_o_link(self):
+        conectar(self.org)
+        texto = unquote(self.client.get("/").content.decode())
+        self.assertIn(f"Para pagar via Pix: http://testserver/pagar/{self.vencida.token_publico}/", texto)
+
+
+class PaginaDePagamentoTest(Base):
+    def test_sem_pix_explica_como_pagar_sem_parecer_erro(self):
+        c = self.cobranca(self.matricula(self.aluno(), self.plano()), self.hoje + timedelta(days=5))
+        self.client.logout()
+        resp = self.client.get(reverse("pagar", args=[c.token_publico]))
+        self.assertContains(resp, "Para pagar, combine a forma de pagamento com Studio.")
+        self.assertNotContains(resp, "não foi configurado")
+
+
+class ListaDeAlunosTest(Base):
+    def test_mostra_plano_e_situacao(self):
+        plano = Plano.objects.create(organizacao=self.org, nome="Futebol 2x", valor_centavos=15000)
+        atrasada = self.matricula(self.aluno("Ana"), plano)
+        self.cobranca(atrasada, self.hoje - timedelta(days=2))
+        self.matricula(self.aluno("Bia"), plano)
+        self.aluno("Caio")
+        self.aluno("Duda", ativo=False)
+        resp = self.client.get(reverse("alunos_lista"))
+        self.assertContains(resp, "Atrasado R$ 150,00")
+        self.assertContains(resp, "Em dia")
+        self.assertContains(resp, "Matricular")  # Caio, sem matrícula
+        self.assertContains(resp, "Inativo")
+        self.assertContains(resp, "Futebol 2x", count=2)
+
+    def test_lista_vazia_convida_a_cadastrar(self):
+        self.assertContains(self.client.get(reverse("alunos_lista")), "Cadastre o primeiro")
+
+
+class MenuTest(Base):
+    def test_marca_a_secao_atual_nos_dois_menus(self):
+        resp = self.client.get(reverse("alunos_lista"))
+        # menu do topo (computador) e barra de baixo (celular)
+        self.assertContains(resp, 'aria-current="page">Alunos</a>', count=2)
+        self.assertNotContains(resp, 'aria-current="page">Planos</a>')
+
+    def test_paginas_de_matricula_contam_como_alunos(self):
+        m = self.matricula(self.aluno(), self.plano())
+        resp = self.client.get(reverse("matricula_editar", args=[m.pk]))
+        self.assertContains(resp, 'aria-current="page">Alunos</a>', count=2)
+
+    def test_painel_no_celular(self):
+        self.assertContains(self.client.get("/"), 'aria-current="page">Painel</a>')

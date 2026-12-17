@@ -7,10 +7,13 @@ from django.contrib.auth.views import LoginView, PasswordResetConfirmView, Passw
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 
-from apps.financeiro.models import Cobranca, ContaMercadoPago
+from apps.alunos.models import Aluno, Matricula, Plano
+from apps.financeiro.models import Cobranca
+from apps.financeiro.views import _link_whatsapp, tem_pix
 
 from .decorators import requer_organizacao
 from .forms import CadastroForm, OnboardingForm
@@ -146,14 +149,47 @@ def dashboard(request):
         .select_related("matricula__aluno")
         .order_by("vencimento")[:10]
     )
+    com_pix = tem_pix(request.organizacao)
+    vencidas_lista = list(vencidas[:10])
+    for c in vencidas_lista:
+        c.link_whatsapp = _link_whatsapp(request, c, com_pix)
     return render(
         request,
         "organizacoes/dashboard.html",
         {
             "resumo": resumo,
-            "vencidas": vencidas[:10],
+            "vencidas": vencidas_lista,
             "proximas": proximas,
+            "passos": _primeiros_passos(request.organizacao),
             "convidar_mercadopago": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
-            and not ContaMercadoPago.objects.filter(organizacao=request.organizacao).exists(),
+            and not com_pix,
         },
     )
+
+
+def _primeiros_passos(org):
+    """Roteiro de quem acabou de chegar. Some quando há uma matrícula ativa."""
+    if Matricula.objects.da(org).filter(status=Matricula.Status.ATIVA).exists():
+        return None
+    tem_plano = Plano.objects.da(org).exists()
+    aluno = Aluno.objects.da(org).order_by("pk").first()
+    return [
+        {
+            "feito": tem_plano,
+            "titulo": "Crie um plano",
+            "texto": "Nome e valor da mensalidade.",
+            "url": reverse("planos_lista"),
+        },
+        {
+            "feito": aluno is not None,
+            "titulo": "Cadastre um aluno",
+            "texto": "Nome e telefone de quem paga.",
+            "url": reverse("aluno_novo"),
+        },
+        {
+            "feito": False,
+            "titulo": "Matricule o aluno no plano",
+            "texto": "Na ficha do aluno, com o dia do vencimento. A cobrança sai sozinha todo mês.",
+            "url": reverse("aluno_detalhe", args=[aluno.pk]) if aluno else reverse("alunos_lista"),
+        },
+    ]

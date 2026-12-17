@@ -1,12 +1,15 @@
+from django.conf import settings
 from django.contrib import messages
-from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
+from django.db.models import Case, Count, IntegerField, Prefetch, Q, Sum, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.financeiro.models import Cobranca
-from apps.financeiro.views import _link_whatsapp
+from apps.financeiro.services import gerar_cobrancas, primeiro_vencimento, quando_gera
+from apps.financeiro.templatetags.dinheiro import reais
+from apps.financeiro.views import _link_whatsapp, tem_pix
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
@@ -16,7 +19,22 @@ from .models import Aluno, Matricula, Plano
 
 @requer_organizacao
 def alunos_lista(request):
-    alunos = Aluno.objects.da(request.organizacao).order_by("nome", "pk")
+    pendente_vencida = Q(
+        matriculas__cobrancas__status=Cobranca.Status.PENDENTE,
+        matriculas__cobrancas__vencimento__lt=timezone.localdate(),
+    )
+    alunos = (
+        Aluno.objects.da(request.organizacao)
+        .annotate(atrasado=Sum("matriculas__cobrancas__valor_centavos", filter=pendente_vencida, default=0))
+        .prefetch_related(
+            Prefetch(
+                "matriculas",
+                queryset=Matricula.objects.filter(status=Matricula.Status.ATIVA).select_related("plano"),
+                to_attr="ativas",
+            )
+        )
+        .order_by("nome", "pk")
+    )
     busca = request.GET.get("q", "").strip()
     if busca:
         alunos = alunos.filter(nome__icontains=busca)
@@ -30,7 +48,12 @@ def aluno_form(request, pk=None):
     form = AlunoForm(request.POST or None, instance=aluno)
     if form.is_valid():
         form.instance.organizacao = request.organizacao
+        novo = form.instance.pk is None
         aluno = form.save()
+        if novo:
+            messages.success(request, f"{aluno.nome} cadastrado. Agora escolha o plano em Nova matrícula.")
+        else:
+            messages.success(request, "Dados do aluno atualizados.")
         return redirect("aluno_detalhe", pk=aluno.pk)
     return render(request, "alunos/form.html", {"form": form, "aluno": aluno})
 
@@ -42,7 +65,8 @@ def aluno_detalhe(request, pk):
     if form.is_valid():
         form.instance.organizacao = request.organizacao
         form.instance.aluno = aluno
-        form.save()
+        matricula = form.save()
+        _avisar_primeira_cobranca(request, matricula)
         return redirect("aluno_detalhe", pk=aluno.pk)
     ordem_status = Case(
         When(status=Matricula.Status.ATIVA, then=Value(0)),
@@ -59,8 +83,9 @@ def aluno_detalhe(request, pk):
         .prefetch_related("notificacoes")
         .order_by("-vencimento", "-pk"),
     )
+    com_pix = tem_pix(request.organizacao)
     for c in cobrancas:
-        c.link_whatsapp = _link_whatsapp(request, c)
+        c.link_whatsapp = _link_whatsapp(request, c, com_pix)
     hoje = timezone.localdate()
     resumo = Cobranca.objects.filter(matricula__aluno=aluno).aggregate(
         em_aberto=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE), default=0),
@@ -78,6 +103,30 @@ def aluno_detalhe(request, pk):
             "resumo": resumo,
         },
     )
+
+
+def _avisar_primeira_cobranca(request, matricula):
+    """Cria a primeira cobrança se já estiver no prazo e diz quando ela aparece."""
+    if not matricula.aluno.ativo:
+        messages.info(
+            request, "Matrícula criada. O aluno está inativo: nenhuma cobrança é gerada até ele ser reativado."
+        )
+        return
+    gerar_cobrancas(matriculas=Matricula.objects.filter(pk=matricula.pk))
+    vencimento = primeiro_vencimento(matricula)
+    valor = reais(matricula.valor_mensal_centavos)
+    if matricula.cobrancas.exists():
+        messages.success(
+            request,
+            f"Matrícula criada. A primeira cobrança ({valor}, vence {vencimento:%d/%m}) "
+            "já está no histórico abaixo, pronta para mandar.",
+        )
+    else:
+        messages.success(
+            request,
+            f"Matrícula criada. A primeira cobrança ({valor}, vence {vencimento:%d/%m}) aparece aqui "
+            f"em {quando_gera(vencimento):%d/%m}, {settings.DIAS_ANTECEDENCIA_COBRANCA} dias antes do vencimento.",
+        )
 
 
 def _matricula_da_org(request, pk):

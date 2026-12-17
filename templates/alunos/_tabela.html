@@ -1,9 +1,22 @@
+{% load dinheiro %}
 <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
   {% for a in alunos %}
-  <li><a href="{% url 'aluno_detalhe' a.pk %}" class="p-3 flex justify-between hover:bg-gray-50">
-    <span>{{ a.nome }}</span>
-    <span class="text-sm {% if a.ativo %}text-green-700{% else %}text-gray-500{% endif %}">{{ a.ativo|yesno:"Ativo,Inativo" }}</span>
+  <li><a href="{% url 'aluno_detalhe' a.pk %}" class="p-3 flex items-center justify-between gap-3 hover:bg-gray-50">
+    <span class="min-w-0">
+      <span class="block truncate">{{ a.nome }}</span>
+      <span class="block text-xs text-gray-500 truncate">{% for m in a.ativas %}{{ m.plano }}{% if not forloop.last %} · {% endif %}{% empty %}Sem matrícula ativa{% endfor %}</span>
+    </span>
+    <span class="text-sm whitespace-nowrap text-right">
+      {% if not a.ativo %}<span class="text-gray-500">Inativo</span>
+      {% elif a.atrasado %}<span class="text-red-700">Atrasado {{ a.atrasado|reais }}</span>
+      {% elif a.ativas %}<span class="text-green-700">Em dia</span>
+      {% else %}<span class="text-amber-700">Matricular</span>{% endif %}
+    </span>
   </a></li>
-  {% empty %}<li class="p-3 text-sm text-gray-500">Nenhum aluno encontrado.</li>{% endfor %}
+  {% empty %}
+  <li class="p-3 text-sm text-gray-500">
+    {% if busca %}Nenhum aluno com “{{ busca }}” no nome.{% else %}Nenhum aluno ainda. <a href="{% url 'aluno_novo' %}" class="underline text-gray-900">Cadastre o primeiro</a>.{% endif %}
+  </li>
+  {% endfor %}
 </ul>
 {% include "_paginacao.html" with pagina=alunos itens="alunos" %}
