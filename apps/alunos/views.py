@@ -1,5 +1,8 @@
+from datetime import datetime, timedelta
+
 from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.db.models import Case, Count, IntegerField, Prefetch, Q, Sum, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -40,7 +43,13 @@ def alunos_lista(request):
     if busca:
         alunos = alunos.filter(nome__icontains=busca)
     template = "alunos/_tabela.html" if request.htmx else "alunos/lista.html"
-    return render(request, template, {"alunos": paginar(request, alunos), "busca": busca})
+    importacao_recente = _ultima_importacao(request)
+    if importacao_recente:
+        importacao_recente["restantes"] = (
+            Aluno.objects.da(request.organizacao).filter(pk__in=importacao_recente["ids"]).count()
+        )
+    contexto = {"alunos": paginar(request, alunos), "busca": busca, "importacao_recente": importacao_recente}
+    return render(request, template, contexto)
 
 
 @requer_organizacao
@@ -61,13 +70,23 @@ def alunos_importar(request):
         conferido = importacao.conferencia(lista, plano.pk if plano else "", dia or "")
         if request.POST.get("acao") == "importar":
             if request.POST.get("conferido") == conferido:
-                return _importar(request, linhas, plano, dia)
+                # Trava contra clique duplo (ou duas abas): o segundo envio da mesma lista não
+                # importa de novo. No banco, o add espera o primeiro terminar; se ele falhar,
+                # a trava some junto (a requisição inteira é uma transação).
+                if not cache.add(_chave_importacao(org, conferido), True, timeout=TRAVA_IMPORTACAO):
+                    messages.info(request, "Esta lista já foi importada.")
+                    return redirect("alunos_lista")
+                return _importar(request, linhas, plano, dia, conferido)
             lista_mudou = True
     entram = sum(1 for linha in linhas if linha.entra) if linhas else 0
     contexto = {
         "form": form,
         "matricula_form": matricula_form,
         "linhas": linhas,
+        "grupos": [
+            ([linha for linha in linhas or () if not linha.entra], "Ficam de fora"),
+            ([linha for linha in linhas or () if linha.entra], "Entram"),
+        ],
         "entram": entram,
         "fora": len(linhas) - entram if linhas else 0,
         "conferido": conferido,
@@ -76,19 +95,38 @@ def alunos_importar(request):
     return render(request, "alunos/importar.html", contexto)
 
 
+TRAVA_IMPORTACAO = 10 * 60  # segundos
+PRAZO_DESFAZER = timedelta(hours=24)
+
+
+def _chave_importacao(org, conferido):
+    return f"importacao:{org.pk}:{conferido}"
+
+
+def _ultima_importacao(request):
+    """A última importação desta sessão, se ainda dá para desfazer: {"ids", "conferido", ...}."""
+    dados = request.session.get("ultima_importacao")
+    if not dados or dados.get("org") != request.organizacao.pk:
+        return None
+    if timezone.now() - datetime.fromisoformat(dados["quando"]) > PRAZO_DESFAZER:
+        return None
+    return dados
+
+
 def _plural(n, singular, plural):
     return f"{n} {singular if n == 1 else plural}"
 
 
-def _importar(request, linhas, plano, dia):
+def _importar(request, linhas, plano, dia, conferido):
     org = request.organizacao
     hoje = timezone.localdate()
-    criados, matriculas = 0, []
+    criados, matriculas, ids = 0, [], []
     for linha in linhas:
         if not linha.entra:
             continue
         aluno = Aluno.objects.create(organizacao=org, nome=linha.nome, telefone=linha.telefone, email=linha.email)
         criados += 1
+        ids.append(aluno.pk)
         if plano:
             matriculas.append(
                 Matricula.objects.create(organizacao=org, aluno=aluno, plano=plano, dia_vencimento=dia, inicio=hoje).pk
@@ -109,7 +147,42 @@ def _importar(request, linhas, plano, dia):
     if fora:
         texto += " " + _plural(fora, "linha com problema ficou de fora.", "linhas com problema ficaram de fora.")
     messages.success(request, texto)
+    request.session["ultima_importacao"] = {
+        "org": org.pk,
+        "ids": ids,
+        "conferido": conferido,
+        "quando": timezone.now().isoformat(),
+    }
     return redirect("alunos_lista")
+
+
+@require_POST
+@requer_organizacao
+def alunos_importar_desfazer(request):
+    """Apaga os alunos da última importação, enquanto nada deles foi pago nem tem Pix."""
+    dados = _ultima_importacao(request)
+    alunos = Aluno.objects.da(request.organizacao).filter(pk__in=dados["ids"]) if dados else Aluno.objects.none()
+    if not alunos.exists():
+        request.session.pop("ultima_importacao", None)
+        messages.info(request, "Não há importação para desfazer.")
+        return redirect("alunos_lista")
+    cobrancas = Cobranca.objects.filter(matricula__aluno__in=alunos)
+    if cobrancas.filter(Q(status=Cobranca.Status.PAGA) | ~Q(gateway_id="") | ~Q(pix_copia_cola="")).exists():
+        request.session.pop("ultima_importacao", None)
+        messages.error(
+            request,
+            "Não dá mais para desfazer a importação: já há cobrança paga ou Pix gerado para alunos dela. "
+            "Para tirar alguém da lista, desative o aluno na ficha dele.",
+        )
+        return redirect("alunos_lista")
+    n = alunos.count()
+    cobrancas.delete()  # os lembretes enviados (Notificacao) vão junto
+    Matricula.objects.filter(aluno__in=alunos).delete()
+    alunos.delete()
+    cache.delete(_chave_importacao(request.organizacao, dados["conferido"]))
+    request.session.pop("ultima_importacao", None)
+    messages.success(request, "Importação desfeita: " + _plural(n, "aluno removido.", "alunos removidos."))
+    return redirect("alunos_importar")
 
 
 @requer_organizacao
@@ -143,9 +216,9 @@ def aluno_form(request, pk=None):
                 inicio=timezone.localdate(),
             )
         if matricula:
-            _avisar_primeira_cobranca(request, matricula, abertura=f"{aluno.nome} cadastrado e matriculado.")
+            _avisar_primeira_cobranca(request, matricula, abertura=f"Cadastro e matrícula de {aluno.nome} feitos.")
         elif novo:
-            messages.success(request, f"{aluno.nome} cadastrado. Agora escolha o plano em Nova matrícula.")
+            messages.success(request, f"Cadastro de {aluno.nome} feito. Agora escolha o plano em Nova matrícula.")
         else:
             messages.success(request, "Dados do aluno atualizados.")
         return redirect("aluno_detalhe", pk=aluno.pk)
@@ -203,7 +276,7 @@ def _avisar_primeira_cobranca(request, matricula, abertura="Matrícula criada.")
     """Cria a primeira cobrança se já estiver no prazo e diz quando ela aparece."""
     if not matricula.aluno.ativo:
         messages.info(
-            request, "Matrícula criada. O aluno está inativo: nenhuma cobrança é gerada até ele ser reativado."
+            request, "Matrícula criada. O cadastro está inativo: nenhuma cobrança é gerada até ser reativado."
         )
         return
     gerar_cobrancas(matriculas=Matricula.objects.filter(pk=matricula.pk))

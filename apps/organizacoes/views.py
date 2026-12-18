@@ -16,16 +16,18 @@ from apps.financeiro.models import Cobranca
 from apps.financeiro.views import _link_whatsapp, tem_pix
 
 from .decorators import requer_organizacao
-from .forms import CadastroForm, OnboardingForm
+from .forms import CadastroForm, EntrarForm, OnboardingForm
 from .models import TERMOS_VERSAO, Membro, Organizacao
-from .seguranca import limpar_falhas, login_bloqueado, pode_pedir_nova_senha
+from .seguranca import limpar_falhas, login_bloqueado, nome_de_login, pode_pedir_nova_senha
 
 
 class EntrarView(LoginView):
-    """Login com mensagem clara quando o usuário está bloqueado por tentativas."""
+    """Login pelo e-mail, com mensagem clara quando a conta está bloqueada por tentativas."""
+
+    authentication_form = EntrarForm
 
     def post(self, request, *args, **kwargs):
-        if login_bloqueado(request.POST.get("username", "")):
+        if login_bloqueado(nome_de_login(request.POST.get("username", ""))):
             contexto = self.get_context_data(
                 form=self.get_form_class()(request, initial={"username": request.POST.get("username", "")}),
                 bloqueado_minutos=settings.LOGIN_BLOQUEIO_MINUTOS,

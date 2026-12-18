@@ -361,3 +361,64 @@ class DesfazerECancelarTest(TestCase):
 
     def test_get_e_recusado(self):
         self.assertEqual(self.client.get(reverse("cobranca_cancelar", args=[self.c.pk])).status_code, 405)
+
+
+class FormaDaBaixaTest(TestCase):
+    """Dar baixa pergunta como o dinheiro chegou: dinheiro, ou Pix direto/transferência."""
+
+    def setUp(self):
+        self.org, self.user, _ = criar_org("A")
+        gerar_cobrancas(date(2026, 12, 5))
+        self.c = Cobranca.objects.get()
+        self.client.force_login(self.user)
+
+    def linha(self, **params):
+        return self.client.get(reverse("cobranca_linha", args=[self.c.pk]), params, HTTP_HX_REQUEST="true")
+
+    def test_dar_baixa_primeiro_pergunta_a_forma(self):
+        resp = self.client.get(reverse("cobrancas_lista"))
+        url = reverse("cobranca_linha", args=[self.c.pk])
+        self.assertContains(resp, f'hx-get="{url}?escolher=forma&amp;contexto="')
+        resp = self.linha(escolher="forma")
+        self.assertContains(resp, "Recebeu como?")
+        self.assertContains(resp, "autofocus")
+        self.assertContains(resp, '"forma": "dinheiro"')
+        self.assertContains(resp, '"forma": "transferencia"')
+        self.assertContains(resp, "Pix direto ou transferência")
+        self.assertNotContains(resp, "Cancelar</button>")  # na escolha, só as formas e Voltar
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, Cobranca.Status.PENDENTE)  # perguntar não grava nada
+
+    def test_voltar_mostra_a_linha_de_antes(self):
+        resp = self.linha()
+        self.assertContains(resp, "Dar baixa")
+        self.assertNotContains(resp, "Recebeu como?")
+
+    def test_contexto_da_pagina_do_aluno_e_mantido(self):
+        resp = self.linha(escolher="forma", contexto="aluno")
+        self.assertContains(resp, "12/2026")  # 1ª coluna com o mês, como na página do aluno
+        self.assertContains(resp, '"contexto": "aluno"')
+        self.assertContains(resp, "?contexto=aluno")
+
+    def test_baixa_por_transferencia(self):
+        resp = self.client.post(
+            reverse("cobranca_baixa", args=[self.c.pk]), {"forma": "transferencia"}, HTTP_HX_REQUEST="true"
+        )
+        self.assertContains(resp, "transferência")
+        self.c.refresh_from_db()
+        self.assertEqual((self.c.status, self.c.forma_pagamento), (Cobranca.Status.PAGA, "transferencia"))
+        self.assertTrue(self.c.baixa_manual)
+
+    def test_cobranca_ja_paga_nao_pergunta(self):
+        self.c.status = Cobranca.Status.PAGA
+        self.c.save()
+        self.assertNotContains(self.linha(escolher="forma"), "Recebeu como?")
+
+    def test_linha_de_outro_negocio_nao_aparece(self):
+        _, outro, _ = criar_org("B")
+        self.client.force_login(outro)
+        self.assertEqual(self.linha().status_code, 404)
+
+    def test_linha_so_por_get(self):
+        resp = self.client.post(reverse("cobranca_linha", args=[self.c.pk]), HTTP_HX_REQUEST="true")
+        self.assertEqual(resp.status_code, 405)

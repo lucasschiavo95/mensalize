@@ -38,7 +38,7 @@ class RecuperarSenhaTest(TestCase):
         email = mail.outbox[0]
         self.assertEqual(email.to, ["rita@exemplo.com"])
         self.assertEqual(email.subject, "Nova senha no Mensalize")
-        self.assertIn("Seu usuário para entrar é: rita", email.body)
+        self.assertIn("Para entrar, use o e-mail rita@exemplo.com (ou o nome de usuário rita).", email.body)
         self.assertIn("vale por 1 hora", email.body)
         resp = self.trocar(self.link())
         self.assertRedirects(resp, reverse("password_reset_complete"))

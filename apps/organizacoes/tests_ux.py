@@ -100,12 +100,12 @@ class MatricularTest(Base):
     def test_aluno_inativo_avisa_que_nao_cobra(self):
         aluno, plano = self.aluno(ativo=False), self.plano()
         resp = self.matricular(aluno, plano, 10)
-        self.assertContains(resp, "O aluno está inativo")
+        self.assertContains(resp, "O cadastro está inativo")
         self.assertFalse(Cobranca.objects.exists())
 
     def test_cadastrar_aluno_diz_o_proximo_passo(self):
         resp = self.client.post(reverse("aluno_novo"), {"nome": "Bia", "telefone": "", "ativo": "on"}, follow=True)
-        self.assertContains(resp, "Bia cadastrado. Agora escolha o plano em Nova matrícula.")
+        self.assertContains(resp, "Cadastro de Bia feito. Agora escolha o plano em Nova matrícula.")
 
     def test_formulario_de_matricula_recolhido_quando_ja_tem_matricula(self):
         aluno, plano = self.aluno(), self.plano()
@@ -243,7 +243,7 @@ class CadastroComPlanoTest(Base):
         self.assertRedirects(resp, reverse("aluno_detalhe", args=[aluno.pk]))
         matricula = aluno.matriculas.get()
         self.assertEqual((matricula.plano, matricula.dia_vencimento, matricula.inicio), (plano, 10, self.hoje))
-        self.assertContains(resp, "Bia cadastrado e matriculado. A primeira cobrança (R$ 150,00, vence")
+        self.assertContains(resp, "Cadastro e matrícula de Bia feitos. A primeira cobrança (R$ 150,00, vence")
 
     def test_plano_sem_dia_nao_cadastra_nada(self):
         plano = self.plano()

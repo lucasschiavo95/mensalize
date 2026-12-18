@@ -84,7 +84,7 @@ com versões novas das dependências.
 - **Tokens dos clientes criptografados** (Fernet).
 - **Lembretes com janela, não dia exato:** a tabela `Notificacao` (única por cobrança
   e tipo) garante que nenhum sai duas vezes.
-- **Limite de login por usuário, não por IP:** atrás de um proxy todos chegam com o
+- **Limite de login por conta, não por IP:** (e-mail e nome de usuário contam juntos) atrás de um proxy todos chegam com o
   mesmo IP. A contagem fica no cache, numa tabela do banco.
 - **Listas paginadas com ordem total:** o desempate pela chave impede item repetido ou
   sumido entre páginas.

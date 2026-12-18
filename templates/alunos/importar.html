@@ -30,8 +30,12 @@
       <p class="text-sm text-gray-600 mt-1">
         {{ entram }} aluno{{ entram|pluralize }} pronto{{ entram|pluralize }} para importar{% if fora %} · {{ fora }} linha{{ fora|pluralize }} com problema fica{{ fora|pluralize:"m" }} de fora (corrija acima e veja a prévia de novo, se quiser){% endif %}.
       </p>
-      <ul class="mt-3 divide-y divide-gray-200 rounded-lg border border-gray-200">
-        {% for l in linhas %}
+      {% if not linhas %}<p class="mt-3 text-sm text-gray-500">Nenhuma linha com aluno.</p>{% endif %}
+      {# Primeiro o que fica de fora: numa lista longa, os problemas não somem lá embaixo #}
+      {% for grupo, titulo in grupos %}{% if grupo %}
+      <h3 class="mt-4 text-sm font-semibold {% if forloop.first %}text-red-700{% else %}text-green-700{% endif %}">{{ titulo }} ({{ grupo|length }})</h3>
+      <ul class="mt-2 divide-y divide-gray-200 rounded-lg border border-gray-200">
+        {% for l in grupo %}
         <li class="flex items-start justify-between gap-3 p-3 text-sm">
           <span class="min-w-0">
             <span class="block truncate {% if not l.entra %}text-gray-500{% endif %}">{{ l.nome|default:"(sem nome)" }}</span>
@@ -39,10 +43,9 @@
           </span>
           <span class="whitespace-nowrap {% if l.entra %}text-green-700{% else %}text-red-700{% endif %}">{% if l.entra %}Entra{% else %}{{ l.problema }}{% endif %}</span>
         </li>
-        {% empty %}
-        <li class="p-3 text-sm text-gray-500">Nenhuma linha com aluno.</li>
         {% endfor %}
       </ul>
+      {% endif %}{% endfor %}
       {% if entram %}
         <input type="hidden" name="conferido" value="{{ conferido }}">
         <button name="acao" value="importar" class="mt-4 w-full sm:w-auto bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2">Importar {{ entram }} aluno{{ entram|pluralize }}</button>

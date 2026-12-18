@@ -106,7 +106,7 @@ plataformas oferecem). Para uma cópia à mão:
 
 ## O que já vem protegido
 
-- **Limite de login:** 5 senhas erradas para o mesmo usuário bloqueiam por 15 minutos,
+- **Limite de login:** 5 senhas erradas para a mesma conta bloqueiam por 15 minutos,
   também no admin. A contagem fica numa tabela do banco (criada pelo `migrate`), então
   vale para todos os processos do Gunicorn.
 - **Recuperar senha:** a tela responde igual exista ou não a conta; no máximo 3 pedidos

@@ -5,7 +5,7 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
@@ -39,17 +39,31 @@ def cobrancas_lista(request):
     return render(request, "financeiro/cobrancas.html", {"cobrancas": cobrancas, "status": status})
 
 
-def _linha(request, cobranca, erro=""):
+def _linha(request, cobranca, erro="", escolher_forma=False):
     """Renderiza a linha de uma cobrança (usada pelas ações via HTMX)."""
     cobranca.link_whatsapp = _link_whatsapp(request, cobranca, tem_pix(request.organizacao))
-    contexto = "aluno" if request.POST.get("contexto") == "aluno" else ""
-    return render(request, "financeiro/_linha_cobranca.html", {"c": cobranca, "contexto": contexto, "erro": erro})
+    dados = request.POST if request.method == "POST" else request.GET
+    contexto = "aluno" if dados.get("contexto") == "aluno" else ""
+    return render(
+        request,
+        "financeiro/_linha_cobranca.html",
+        {"c": cobranca, "contexto": contexto, "erro": erro, "escolher_forma": escolher_forma},
+    )
 
 
 def _cobranca_da_org(request, pk):
     return get_object_or_404(
         Cobranca.objects.da(request.organizacao).select_related("matricula__aluno", "matricula__plano"), pk=pk
     )
+
+
+@require_GET
+@requer_organizacao
+def cobranca_linha(request, pk):
+    """A linha de novo; com ?escolher=forma, pergunta como foi recebido (passo antes da baixa)."""
+    cobranca = _cobranca_da_org(request, pk)
+    # O template só pergunta em cobrança pendente
+    return _linha(request, cobranca, escolher_forma=request.GET.get("escolher") == "forma")
 
 
 @require_POST

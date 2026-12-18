@@ -77,6 +77,6 @@ class ComandoCriarDemoTest(TestCase):
     def test_cria_e_nao_repete(self):
         saida = StringIO()
         call_command("criar_demo", stdout=saida)
-        self.assertIn("usuário demo e senha demo-mensalize", saida.getvalue())
+        self.assertIn("e-mail demo@example.com (ou só demo) e a senha demo-mensalize", saida.getvalue())
         with self.assertRaisesMessage(CommandError, 'O usuário "demo" já existe'):
             call_command("criar_demo")

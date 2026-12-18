@@ -7,6 +7,15 @@
     <a href="{% url 'aluno_novo' %}" class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm">Novo aluno</a>
   </div>
 </div>
+{% if importacao_recente.restantes %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-marca-claro text-marca-texto px-3 py-2 text-sm">
+  <span>Você acabou de importar {{ importacao_recente.restantes }} aluno{{ importacao_recente.restantes|pluralize }}. Colou a lista errada?</span>
+  <form method="post" action="{% url 'alunos_importar_desfazer' %}"
+        data-confirmar="Apagar {% if importacao_recente.restantes == 1 %}o aluno{% else %}os {{ importacao_recente.restantes }} alunos{% endif %} desta importação, com matrículas e cobranças?">{% csrf_token %}
+    <button class="acao bg-white">Desfazer importação</button>
+  </form>
+</div>
+{% endif %}
 <input type="search" name="q" value="{{ busca }}" placeholder="Buscar por nome…"
        class="w-full border border-gray-300 rounded-lg px-3 py-2 mb-4"
        hx-get="{% url 'alunos_lista' %}" hx-trigger="input changed delay:300ms, search" hx-target="#tabela">

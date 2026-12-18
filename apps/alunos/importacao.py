@@ -15,6 +15,10 @@ from . import telefone as fone
 
 MAX_LINHAS = 500
 CABECALHOS = {"nome", "aluno", "nome do aluno", "alunos", "nomes"}
+# Palavras de título das outras colunas: com elas, a 1ª linha é cabeçalho mesmo que a
+# 1ª coluna se chame "Nome completo" ou "Aluno(a)"
+TITULOS_DE_COLUNA = ("telefone", "celular", "whatsapp", "fone", "e-mail", "email")
+MAX_EMAIL = 254  # tamanho do campo no banco
 
 
 @dataclass
@@ -41,6 +45,15 @@ def _parece_telefone(valor):
     return any(ch.isdigit() for ch in valor) and all(ch.isdigit() or ch in " ()+-." for ch in valor)
 
 
+def _cabecalho(nome, resto):
+    if nome.casefold() in CABECALHOS:
+        return True
+    # Uma linha de dados tem telefone ou e-mail de verdade; a de títulos tem só os nomes deles
+    if any("@" in valor or _parece_telefone(valor) for valor in resto):
+        return False
+    return any(titulo in valor.casefold() for valor in resto for titulo in TITULOS_DE_COLUNA)
+
+
 def ler_lista(texto, nomes_cadastrados=()):
     """Devolve uma Linha para cada linha com conteúdo, já com o problema (se houver)."""
     cadastrados = {nome.casefold() for nome in nomes_cadastrados}
@@ -51,7 +64,7 @@ def ler_lista(texto, nomes_cadastrados=()):
             continue
         nome, *resto = _colunas(bruta)
         nome = " ".join(nome.split())
-        if not linhas and nome.casefold() in CABECALHOS:
+        if not linhas and _cabecalho(nome, resto):
             continue  # linha de títulos da planilha
         linha = Linha(numero=numero, nome=nome)
         for valor in resto:
@@ -72,12 +85,14 @@ def _problema(linha, cadastrados, na_lista):
     if len(linha.nome) > 150:
         return "Nome longo demais."
     if linha.nome.casefold() in cadastrados:
-        return "Já cadastrado."
+        return "Nome já cadastrado."
     if linha.nome.casefold() in na_lista:
-        return "Repetido na lista."
+        return "Nome repetido na lista."
     if linha.telefone and not fone.digitos(linha.telefone):
         return "Telefone sem DDD."
     if linha.email:
+        if len(linha.email) > MAX_EMAIL:
+            return "E-mail longo demais."
         try:
             validate_email(linha.email)
         except ValidationError:

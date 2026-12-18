@@ -22,6 +22,8 @@ class Cobranca(DaOrganizacao):
     class FormaPagamento(models.TextChoices):
         PIX = "pix", "Pix"
         DINHEIRO = "dinheiro", "Dinheiro"
+        # Pix para a chave do dono (fora do Mercado Pago), TED ou depósito
+        TRANSFERENCIA = "transferencia", "Transferência"
         OUTRO = "outro", "Outro"
 
     matricula = models.ForeignKey(Matricula, on_delete=models.PROTECT, related_name="cobrancas")
@@ -38,7 +40,7 @@ class Cobranca(DaOrganizacao):
 
     token_publico = models.CharField(max_length=32, unique=True, default=gerar_token)
     pago_em = models.DateTimeField(null=True, blank=True)
-    forma_pagamento = models.CharField(max_length=10, choices=FormaPagamento.choices, blank=True)
+    forma_pagamento = models.CharField(max_length=20, choices=FormaPagamento.choices, blank=True)
     # True quando alguém deu baixa pela tela; só essa baixa pode ser desfeita
     baixa_manual = models.BooleanField(default=False)
     cancelada_em = models.DateTimeField(null=True, blank=True)

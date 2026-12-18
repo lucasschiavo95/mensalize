@@ -7,9 +7,23 @@ authenticate(): o login do sistema e o do admin.
 import hashlib
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
+
+
+def nome_de_login(digitado: str) -> str:
+    """O nome de usuário de quem digitou o e-mail. Contas antigas (e a demonstração)
+    continuam entrando pelo nome de usuário: o que não tem @, ou não é e-mail de
+    exatamente uma conta, segue como foi digitado."""
+    digitado = (digitado or "").strip()
+    if "@" in digitado:
+        contas = get_user_model().objects.filter(email__iexact=digitado)
+        nomes = list(contas.values_list("username", flat=True)[:2])
+        if len(nomes) == 1:
+            return nomes[0]
+    return digitado
 
 
 def _chave(username: str) -> str:
@@ -54,6 +68,8 @@ class ModelBackendComLimite(ModelBackend):
             username = kwargs.get("username")
         if username is None or password is None:
             return None
+        # Bloqueio pela conta, não pelo que foi digitado: e-mail e nome de usuário somam juntos
+        username = nome_de_login(username)
         if login_bloqueado(username):
             # PermissionDenied interrompe a autenticação (nenhum outro backend tenta)
             raise PermissionDenied

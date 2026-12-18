@@ -22,10 +22,19 @@ No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo
   <td class="w-full sm:w-auto sm:p-3 sm:text-right sm:whitespace-nowrap">
     {% if c.status == "pendente" or c.status == "paga" and c.baixa_manual %}
     <div class="flex flex-wrap items-center gap-2 px-3 pb-3 sm:flex-nowrap sm:justify-end sm:p-0">
-    {% if c.status == "pendente" %}
+    {% if c.status == "pendente" and escolher_forma %}
+      {# Segundo passo do "Dar baixa": como o dinheiro chegou. O Pix pelo Mercado Pago dá baixa sozinho. #}
+      <span id="forma-{{ c.pk }}" class="w-full text-sm text-gray-700 sm:w-auto">Recebeu como?</span>
+      <button class="acao" autofocus aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro", "contexto": "{{ contexto }}"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Dinheiro</button>
+      <button class="acao" aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "transferencia", "contexto": "{{ contexto }}"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Pix direto ou transferência</button>
+      <button class="acao-discreta" hx-get="{% url 'cobranca_linha' c.pk %}?contexto={{ contexto }}"
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Voltar</button>
+    {% elif c.status == "pendente" %}
       {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="acao">WhatsApp</a>{% endif %}
-      <button class="acao" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro", "contexto": "{{ contexto }}"}'
-              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Marcar como paga em dinheiro?">Dar baixa</button>
+      <button class="acao" hx-get="{% url 'cobranca_linha' c.pk %}?escolher=forma&amp;contexto={{ contexto }}"
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Dar baixa</button>
       <button class="acao-discreta" hx-post="{% url 'cobranca_cancelar' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
               hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML"
               hx-confirm="Cancelar a cobrança de {{ c.valor_centavos|reais }} ({{ c.competencia|date:'m/Y' }})? O Pix dela deixa de funcionar.">Cancelar</button>

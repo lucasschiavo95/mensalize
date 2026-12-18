@@ -46,17 +46,41 @@ class LerListaTest(TestCase):
             problemas,
             {
                 1: "",
-                2: "Repetido na lista.",
+                2: "Nome repetido na lista.",
                 3: "Telefone sem DDD.",
                 4: "E-mail inválido.",
                 5: "Sem nome.",
-                6: "Já cadastrado.",
+                6: "Nome já cadastrado.",
             },
         )
 
     def test_telefone_valido_sai_formatado_mesmo_em_linha_recusada(self):
         (ana,) = ler_lista("Ana; 11999990000", nomes_cadastrados=["Ana"])
-        self.assertEqual((ana.problema, ana.telefone), ("Já cadastrado.", "(11) 99999-0000"))
+        self.assertEqual((ana.problema, ana.telefone), ("Nome já cadastrado.", "(11) 99999-0000"))
+
+    def test_cabecalho_reconhecido_pelas_outras_colunas(self):
+        for cabecalho in ("Nome completo\tCelular", "Aluno(a); WhatsApp; E-mail", "Estudante, Fone"):
+            with self.subTest(cabecalho=cabecalho):
+                linhas = ler_lista(cabecalho + "\nAna")
+                self.assertEqual([linha.nome for linha in linhas], ["Ana"])
+
+    def test_linha_com_dados_nunca_e_cabecalho(self):
+        # Uma coluna com "celular" no texto não faz uma linha de aluno virar título
+        linhas = ler_lista("Ana; 11999990000; celular da mãe\nBia; bia@ex.com; e-mail do pai\nCaio")
+        self.assertEqual([linha.nome for linha in linhas], ["Ana", "Bia", "Caio"])
+        linhas = ler_lista("Bia; bia@ex.com; e-mail do pai\nCaio")
+        self.assertEqual([linha.nome for linha in linhas], ["Bia", "Caio"])
+        (so_nome,) = ler_lista("Nome completo")
+        self.assertEqual(so_nome.nome, "Nome completo")  # sem as outras colunas, não dá para saber
+        # cabeçalho só na primeira linha
+        self.assertEqual(len(ler_lista("Ana\nNome completo; Telefone")), 2)
+
+    def test_email_longo_demais(self):
+        email = "a" * 64 + "@" + ".".join(["b" * 63] * 3) + ".com"  # 260 caracteres, formato válido
+        (linha,) = ler_lista(f"Ana; {email}")
+        self.assertEqual(linha.problema, "E-mail longo demais.")
+        (curto,) = ler_lista("Ana; " + "a" * 64 + "@" + ".".join(["b" * 63] * 2) + ".com")
+        self.assertTrue(curto.entra)
 
     def test_conferencia_muda_quando_muda_a_lista_ou_o_plano(self):
         base = conferencia("Ana", 1, 10)
@@ -86,10 +110,44 @@ class ImportarTest(TestCase):
     def test_previa_nao_grava_nada(self):
         resp = self.previa("Ana; 11999990000\nAna\nBia; 123")
         self.assertContains(resp, "1 aluno pronto para importar · 2 linhas com problema ficam de fora")
-        self.assertContains(resp, "Repetido na lista.")
+        self.assertContains(resp, "Nome repetido na lista.")
         self.assertContains(resp, "Linha 1 · (11) 99999-0000")
         self.assertContains(resp, "Importar 1 aluno</button>")
         self.assertFalse(Aluno.objects.exists())
+
+    def test_previa_mostra_primeiro_o_que_fica_de_fora(self):
+        lista = "\n".join(f"Aluno {i}" for i in range(30)) + "\nAluno 3"
+        html = self.previa(lista).content.decode()
+        html = html[html.index('id="previa"') :]  # a lista colada também aparece no campo, acima
+        self.assertIn("Ficam de fora (1)", html)
+        self.assertIn("Entram (30)", html)
+        self.assertLess(html.index("Nome repetido na lista."), html.index("Aluno 0<"))
+        self.assertLess(html.index("Ficam de fora (1)"), html.index("Entram (30)"))
+
+    def test_previa_sem_problema_nao_mostra_grupo_vazio(self):
+        resp = self.previa("Ana")
+        self.assertNotContains(resp, "Ficam de fora")
+        self.assertContains(resp, "Entram (1)")
+
+    def test_segundo_envio_da_mesma_lista_nao_importa_de_novo(self):
+        conferido = self.previa("Ana\nBia").context["conferido"]
+        dados = {"lista": "Ana\nBia", "acao": "importar", "conferido": conferido}
+        self.client.post(self.url, dados)
+        # Simula o clique duplo: o segundo envio chega com a mesma conferência
+        Aluno.objects.all().update(nome="Outro nome")  # nem a checagem de "já cadastrado" salva aqui
+        resp = self.client.post(self.url, dados, follow=True)
+        self.assertRedirects(resp, reverse("alunos_lista"))
+        self.assertContains(resp, "Esta lista já foi importada.")
+        self.assertEqual(Aluno.objects.count(), 2)
+
+    def test_trava_e_por_negocio(self):
+        outra = Organizacao.objects.create(nome="Outra", slug="outra")
+        outro_user = User.objects.create_user("outra", password="senha-forte-123")
+        Membro.objects.create(organizacao=outra, usuario=outro_user)
+        self.importar("Ana")
+        self.client.force_login(outro_user)
+        self.importar("Ana")
+        self.assertEqual(Aluno.objects.filter(organizacao=outra).count(), 1)
 
     def test_importa_so_as_linhas_boas(self):
         resp = self.importar("Ana; 11999990000; ana@ex.com\nBia\nBia")
@@ -168,3 +226,108 @@ class ImportarTest(TestCase):
     def test_precisa_estar_logado(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
+
+
+class DesfazerImportacaoTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("dona", password="senha-forte-123")
+        self.org = Organizacao.objects.create(nome="Studio", slug="studio")
+        Membro.objects.create(organizacao=self.org, usuario=self.user)
+        self.plano = Plano.objects.create(organizacao=self.org, nome="Mensal", valor_centavos=15000)
+        self.client.force_login(self.user)
+        self.url = reverse("alunos_importar")
+        self.antigo = Aluno.objects.create(organizacao=self.org, nome="Antiga")
+
+    def importar(self, lista="Ana\nBia", **extra):
+        dados = {"lista": lista, "matricula-plano": self.plano.pk, "matricula-dia_vencimento": 10, **extra}
+        conferido = self.client.post(self.url, {**dados, "acao": "previa"}).context["conferido"]
+        return self.client.post(self.url, {**dados, "acao": "importar", "conferido": conferido}, follow=True)
+
+    def desfazer(self):
+        return self.client.post(reverse("alunos_importar_desfazer"), follow=True)
+
+    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
+    def test_desfaz_alunos_matriculas_e_cobrancas_da_importacao(self):
+        resp = self.importar()
+        self.assertContains(resp, "Você acabou de importar 2 alunos.")
+        self.assertContains(resp, "Desfazer importação")
+        self.assertEqual(Cobranca.objects.count(), 2)
+        resp = self.desfazer()
+        self.assertRedirects(resp, self.url)
+        self.assertContains(resp, "Importação desfeita: 2 alunos removidos.")
+        self.assertEqual(list(Aluno.objects.all()), [self.antigo])  # quem já estava fica
+        self.assertFalse(Cobranca.objects.exists())
+        self.assertNotContains(self.client.get(reverse("alunos_lista")), "Desfazer importação")
+
+    def test_depois_de_desfazer_da_para_importar_a_mesma_lista(self):
+        self.importar()
+        self.desfazer()
+        self.importar()
+        self.assertEqual(Aluno.objects.count(), 3)
+
+    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
+    def test_nao_desfaz_com_cobranca_paga(self):
+        self.importar()
+        Cobranca.objects.filter(matricula__aluno__nome="Bia").update(status=Cobranca.Status.PAGA)
+        resp = self.desfazer()
+        self.assertContains(resp, "Não dá mais para desfazer a importação")
+        self.assertEqual(Aluno.objects.count(), 3)
+        self.assertNotContains(resp, "Você acabou de importar")
+
+    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
+    def test_nao_desfaz_com_pix_gerado(self):
+        for campo in ("gateway_id", "pix_copia_cola"):
+            with self.subTest(campo=campo):
+                self.importar(lista=f"Ana {campo}\nBia {campo}")
+                Cobranca.objects.filter(matricula__aluno__nome=f"Ana {campo}").update(**{campo: "123"})
+                self.assertContains(self.desfazer(), "Não dá mais para desfazer a importação")
+                self.assertTrue(Aluno.objects.filter(nome=f"Ana {campo}").exists())
+
+    def test_so_a_ultima_importacao_e_so_por_24_horas(self):
+        self.importar("Ana")
+        self.importar("Bia")
+        self.desfazer()
+        self.assertEqual(sorted(Aluno.objects.values_list("nome", flat=True)), ["Ana", "Antiga"])
+        self.importar("Caio")
+        sessao = self.client.session
+        dados = sessao["ultima_importacao"]
+        dados["quando"] = (timezone.now() - timedelta(hours=25)).isoformat()
+        sessao["ultima_importacao"] = dados
+        sessao.save()
+        self.assertNotContains(self.client.get(reverse("alunos_lista")), "Desfazer importação")
+        self.assertContains(self.desfazer(), "Não há importação para desfazer.")
+        self.assertTrue(Aluno.objects.filter(nome="Caio").exists())
+
+    def test_nao_apaga_alunos_de_outro_negocio(self):
+        self.importar("Ana")
+        outra = Organizacao.objects.create(nome="Outra", slug="outra")
+        outro_user = User.objects.create_user("outra", password="senha-forte-123")
+        Membro.objects.create(organizacao=outra, usuario=outro_user)
+        alheio = Aluno.objects.create(organizacao=outra, nome="Alheio")
+        sessao = self.client.session
+        dados = sessao["ultima_importacao"]
+        dados["ids"].append(alheio.pk)
+        sessao["ultima_importacao"] = dados
+        sessao.save()
+        self.desfazer()
+        self.assertTrue(Aluno.objects.filter(pk=alheio.pk).exists())
+
+    def test_importacao_guardada_de_outro_negocio_nao_vale(self):
+        self.importar("Ana")
+        sessao = self.client.session
+        dados = sessao["ultima_importacao"]
+        dados["org"] = self.org.pk + 1
+        sessao["ultima_importacao"] = dados
+        sessao.save()
+        self.assertNotContains(self.client.get(reverse("alunos_lista")), "Desfazer importação")
+        self.assertContains(self.desfazer(), "Não há importação para desfazer.")
+        self.assertTrue(Aluno.objects.filter(nome="Ana").exists())
+
+    def test_desfazer_so_por_post(self):
+        self.importar("Ana")
+        self.assertEqual(self.client.get(reverse("alunos_importar_desfazer")).status_code, 405)
+        self.assertTrue(Aluno.objects.filter(nome="Ana").exists())
+
+    def test_confirmacao_antes_de_apagar(self):
+        resp = self.importar("Ana")
+        self.assertContains(resp, 'data-confirmar="Apagar o aluno desta importação, com matrículas e cobranças?"')

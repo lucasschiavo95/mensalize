@@ -97,6 +97,7 @@ def gerar_cobrancas(hoje: date | None = None, matriculas=None) -> int:
 
 FORMAS_BAIXA_MANUAL = {
     Cobranca.FormaPagamento.DINHEIRO,
+    Cobranca.FormaPagamento.TRANSFERENCIA,
     Cobranca.FormaPagamento.PIX,
     Cobranca.FormaPagamento.OUTRO,
 }

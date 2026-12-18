@@ -22,7 +22,7 @@ Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
 ## O que faz
 
 - Alunos, planos e matrículas (com desconto, pausa e encerramento)
-- Importação de alunos colando a lista da planilha, com prévia antes de gravar
+- Importação de alunos colando a lista da planilha, com prévia antes de gravar e como desfazer
 - Página de pagamento que confirma sozinha quando o Pix cai
 - Cobranças geradas sozinhas todo mês, sem duplicar e sem pular meses
 - Pix pelo Mercado Pago de cada negócio, com baixa automática pelo webhook
@@ -43,7 +43,7 @@ Precisa de Python 3.13. No Windows, use o terminal Git Bash.
     pip install -r requirements-dev.txt
     cp .env.example .env             # troque o SECRET_KEY
     python manage.py migrate
-    python manage.py criar_demo      # opcional: negócio de exemplo (usuário demo, senha demo-mensalize)
+    python manage.py criar_demo      # opcional: negócio de exemplo (e-mail demo@example.com, senha demo-mensalize)
     python manage.py runserver
 
 Abra http://localhost:8000. Para criar uma conta do zero, use

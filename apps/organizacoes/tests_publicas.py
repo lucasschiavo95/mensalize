@@ -59,7 +59,6 @@ class PaginasLegaisTest(TestCase):
 
 class AceiteNoCadastroTest(TestCase):
     DADOS = {
-        "username": "nova",
         "email": "nova@exemplo.com",
         "password1": "Senha-bem-forte-123",
         "password2": "Senha-bem-forte-123",
@@ -69,14 +68,14 @@ class AceiteNoCadastroTest(TestCase):
         resp = self.client.post(reverse("cadastro"), self.DADOS)
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "aceite os termos de uso e a política de privacidade")
-        self.assertFalse(User.objects.filter(username="nova").exists())
+        self.assertFalse(User.objects.filter(email="nova@exemplo.com").exists())
         self.assertFalse(AceiteTermos.objects.exists())
 
     def test_com_aceite_registra_a_versao(self):
         resp = self.client.post(reverse("cadastro"), {**self.DADOS, "aceite": "on"})
         self.assertRedirects(resp, reverse("onboarding"))
         aceite = AceiteTermos.objects.get()
-        self.assertEqual(aceite.usuario.username, "nova")
+        self.assertEqual(aceite.usuario.email, "nova@exemplo.com")
         self.assertEqual(aceite.versao, TERMOS_VERSAO)
         self.assertIsNotNone(aceite.aceito_em)
 

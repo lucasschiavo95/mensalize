@@ -4,7 +4,7 @@
 <div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm">
   <h1 class="text-xl font-semibold mb-4">Entrar</h1>
   {% if bloqueado_minutos %}
-    <p class="text-sm bg-red-50 text-red-800 rounded-lg px-3 py-2 mb-4">Muitas tentativas com senha errada. Por segurança, este usuário está bloqueado por até {{ bloqueado_minutos }} minutos. Se esqueceu a senha, <a class="underline" href="{% url 'password_reset' %}">crie uma nova</a>.</p>
+    <p class="text-sm bg-red-50 text-red-800 rounded-lg px-3 py-2 mb-4">Muitas tentativas com senha errada. Por segurança, esta conta está bloqueada por até {{ bloqueado_minutos }} minutos. Se esqueceu a senha, <a class="underline" href="{% url 'password_reset' %}">crie uma nova</a>.</p>
   {% endif %}
   <form method="post">{% csrf_token %}
     {{ form.as_div }}

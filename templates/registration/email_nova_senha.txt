@@ -5,7 +5,7 @@ Para escolher a senha nova, abra o link abaixo. Ele vale por {{ validade }} e s�
 
 {{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
 
-Seu usuário para entrar é: {{ user.get_username }}
+Para entrar, use o e-mail {{ user.email }}{% if user.get_username != user.email|lower %} (ou o nome de usuário {{ user.get_username }}){% endif %}.
 
 Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.
 {% endautoescape %}

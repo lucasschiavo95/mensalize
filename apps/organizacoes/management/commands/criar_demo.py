@@ -24,6 +24,6 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"{NOME_ORGANIZACAO} criada com {Aluno.objects.da(org).count()} alunos "
                 f"e {Cobranca.objects.da(org).count()} cobranças.\n"
-                f"Entre em /entrar/ com usuário {usuario} e senha {senha}."
+                f"Entre em /entrar/ com o e-mail {usuario}@example.com (ou só {usuario}) e a senha {senha}."
             )
         )
