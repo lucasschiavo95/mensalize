@@ -12,9 +12,13 @@ mesmos em qualquer hospedagem.
 
 - Conta no Railway ligada ao GitHub. O teste grátis serve para começar; para
   ficar no ar, o plano Hobby (confira o preço em railway.com/pricing).
-- Um serviço de e-mail SMTP, para a recuperação de senha, os lembretes e os
-  avisos de erro. O [Brevo](https://www.brevo.com) tem plano grátis: em
-  *SMTP & API* ele mostra servidor, usuário e senha.
+- Conta no [Brevo](https://www.brevo.com) (tem plano grátis), que manda a
+  recuperação de senha, os lembretes e os avisos de erro:
+  - em *SMTP & API* > *API Keys*, crie uma chave (não a de SMTP: o Railway
+    bloqueia SMTP nos planos abaixo do Pro);
+  - em *Senders*, cadastre e confirme o e-mail remetente;
+  - em *Security* > *Authorized IPs*, deixe desligado o bloqueio de IPs
+    desconhecidos: o endereço do servidor no Railway muda.
 - O nome (ou razão social) e o documento de quem opera o sistema, e um e-mail
   de contato. Aparecem nos termos de uso e na privacidade (LGPD).
 
@@ -40,10 +44,9 @@ Ele mostra as variáveis de produção, com as chaves secretas já sorteadas.
    linhas que começam com `#`).
 2. Troque tudo que diz `TROQUE`:
    - `URL_PUBLICA`: `https://` + o endereço do passo 1.3;
-   - `EMAIL_URL`: usuário e senha do SMTP, ex.:
-     `smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587`;
-   - `EMAIL_REMETENTE`: um remetente que o serviço de e-mail aceite (no Brevo,
-     cadastre e confirme em *Senders*);
+   - `BREVO_API_KEY`: a chave da API do Brevo;
+   - `EMAIL_REMETENTE`: o remetente confirmado no Brevo, ex.:
+     `Mensalize <voce@seudominio.com.br>`;
    - `CONTROLADOR` e `CONTATO_EMAIL`.
 3. Guarde num lugar seguro (gerenciador de senhas) a `CHAVE_CRIPTOGRAFIA`. Se
    ela se perder, cada negócio precisa conectar o Mercado Pago de novo.
@@ -93,6 +96,9 @@ terminal do serviço, se o seu plano tiver):
 
     python manage.py testar_aviso_erro     # chega um e-mail no CONTATO_EMAIL?
     python manage.py createsuperuser       # acesso ao admin, no endereço do ADMIN_URL
+
+Se o e-mail não sair, o comando diz o motivo que o Brevo deu: chave errada,
+remetente não confirmado ou IP não autorizado.
 
 Depois, no celular: abra o endereço, entre, cadastre um aluno de teste e veja a
 página de pagamento dele.

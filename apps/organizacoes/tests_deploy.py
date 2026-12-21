@@ -65,7 +65,7 @@ class VariaveisDeProducaoTest(SimpleTestCase):
         v.pop("DATABASE_URL")  # a referência do Railway só existe lá
         r = rodar("manage.py", "check", "--deploy", "--fail-level", "WARNING", **v)
         self.assertNotEqual(r.returncode, 0)
-        for nome in ("URL_PUBLICA", "EMAIL_URL", "EMAIL_REMETENTE", "CONTROLADOR", "CONTATO_EMAIL"):
+        for nome in ("URL_PUBLICA", "BREVO_API_KEY", "EMAIL_REMETENTE", "CONTROLADOR", "CONTATO_EMAIL"):
             self.assertIn(f"{nome} ainda tem o valor de exemplo", r.stderr)
 
     def test_trocando_os_exemplos_passa_no_check_de_producao(self):
@@ -73,7 +73,7 @@ class VariaveisDeProducaoTest(SimpleTestCase):
         v.pop("DATABASE_URL")
         v.update(
             URL_PUBLICA="https://mensalize.up.railway.app",
-            EMAIL_URL="smtp+tls://usuario:senha@smtp-relay.brevo.com:587",
+            BREVO_API_KEY="xkeysib-teste",
             EMAIL_REMETENTE="Mensalize <nao-responda@mensalize.com.br>",
             CONTROLADOR="Fulano de Tal, CPF 000.000.000-00",
             CONTATO_EMAIL="contato@mensalize.com.br",

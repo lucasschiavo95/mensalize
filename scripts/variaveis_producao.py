@@ -23,7 +23,7 @@ variaveis = {
     "ADMIN_URL": f"painel-{secrets.token_hex(4)}/",
     "URL_PUBLICA": "https://TROQUE.up.railway.app",
     "DATABASE_URL": "${{Postgres.DATABASE_URL}}",
-    "EMAIL_URL": "smtp+tls://TROQUE_USUARIO:TROQUE_SENHA@smtp-relay.brevo.com:587",
+    "BREVO_API_KEY": "TROQUE",
     "EMAIL_REMETENTE": "Mensalize <TROQUE@seudominio.com.br>",
     "CONTROLADOR": "TROQUE: Nome Sobrenome, CPF 000.000.000-00",
     "CONTATO_EMAIL": "TROQUE@seudominio.com.br",

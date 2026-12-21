@@ -82,7 +82,7 @@ def verificar_producao(app_configs, **kwargs):
         erros.append(
             Error(
                 "Nenhum servidor de e-mail configurado: a recuperação de senha não chega a ninguém.",
-                hint="Defina EMAIL_URL, ex.: smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587",
+                hint="Defina BREVO_API_KEY, ou EMAIL_URL, ex.: smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587",
                 id="mensalize.E007",
             )
         )
@@ -107,9 +107,11 @@ def verificar_producao(app_configs, **kwargs):
         )
 
     # Valores de exemplo de scripts/variaveis_producao.py que ficaram sem trocar
+    email = settings.MAILERS["default"]
+    variavel_email = "BREVO_API_KEY" if email["BACKEND"].endswith(".BrevoBackend") else "EMAIL_URL"
     exemplos = {
         "URL_PUBLICA": settings.URL_PUBLICA,
-        "EMAIL_URL": " ".join(str(v) for v in settings.MAILERS["default"].get("OPTIONS", {}).values()),
+        variavel_email: " ".join(str(v) for v in email.get("OPTIONS", {}).values()),
         "EMAIL_REMETENTE": settings.DEFAULT_FROM_EMAIL,
         "CONTROLADOR": settings.CONTROLADOR,
         "CONTATO_EMAIL": settings.CONTATO_EMAIL,

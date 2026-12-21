@@ -120,7 +120,8 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", 
 # ------------------------------------------------------------------ E-mail
 # Usado na recuperação de senha. Em desenvolvimento (EMAIL_URL vazio), o
 # e-mail não é enviado: aparece no terminal onde o runserver está rodando.
-# Produção, ex.: EMAIL_URL=smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587
+# Produção: BREVO_API_KEY (envia por HTTPS; funciona em qualquer hospedagem) ou SMTP,
+# ex.: EMAIL_URL=smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587
 _email = env.email_url_config(env("EMAIL_URL", default="") or "consolemail://")
 _OPCOES_EMAIL = {  # nome no django-environ -> opção do backend
     "EMAIL_HOST": "host",
@@ -138,6 +139,8 @@ MAILERS = {
 }
 if MAILERS["default"]["BACKEND"].endswith(".smtp.EmailBackend"):
     MAILERS["default"]["OPTIONS"]["timeout"] = 10
+if _brevo := env("BREVO_API_KEY", default="").strip():
+    MAILERS = {"default": {"BACKEND": "config.emails.BrevoBackend", "OPTIONS": {"api_key": _brevo}}}
 DEFAULT_FROM_EMAIL = env("EMAIL_REMETENTE", default="Mensalize <nao-responda@localhost>")
 
 # Link de "esqueci minha senha": vale por 1 hora e deixa de valer quando é usado

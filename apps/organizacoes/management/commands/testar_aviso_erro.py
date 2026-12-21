@@ -16,6 +16,8 @@ class Command(BaseCommand):
                 "Quando acontecer um erro em produção, chega um e-mail como este, com o que deu errado.",
             )
         except Exception as e:
-            raise CommandError(f"O e-mail não saiu: {e}. Confira EMAIL_URL e EMAIL_REMETENTE.") from e
+            raise CommandError(
+                f"O e-mail não saiu: {e}. Confira BREVO_API_KEY (ou EMAIL_URL) e EMAIL_REMETENTE."
+            ) from e
         destino = ", ".join(settings.ADMINS)
         self.stdout.write(self.style.SUCCESS(f"E-mail de teste enviado para {destino}. Confira também o spam."))

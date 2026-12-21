@@ -53,7 +53,8 @@ depois é só trocar o que diz `TROQUE`.
 | `HTTPS` | `True`: redireciona para HTTPS, cookies só em HTTPS e HSTS |
 | `STATIC_COMPRIMIDO` | `True`: CSS com hash no nome e gzip, servidos pelo WhiteNoise |
 | `CHAVE_CRIPTOGRAFIA` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
-| `EMAIL_URL` | SMTP, ex.: `smtp+tls://USUARIO:SENHA@smtp-relay.brevo.com:587` |
+| `BREVO_API_KEY` | chave da API do [Brevo](https://www.brevo.com). Envia por HTTPS |
+| `EMAIL_URL` | no lugar da anterior, para usar SMTP: `smtp+tls://USUARIO:SENHA@smtp.exemplo.com:587` |
 | `EMAIL_REMETENTE` | ex.: `Mensalize <nao-responda@seudominio.com.br>` |
 | `CONTROLADOR` | quem opera o Mensalize, ex.: `Nome Sobrenome, CPF 000.000.000-00` ou razão social e CNPJ |
 | `CONTATO_EMAIL` | e-mail para dúvidas e pedidos sobre dados (aparece nos termos e na privacidade) |
@@ -92,9 +93,13 @@ Depois de configurar o e-mail, confira:
 
 ## E-mail
 
-Usado na recuperação de senha e nos lembretes. Use um serviço de SMTP (Brevo,
-Resend, Amazon SES, Mailgun...) e configure SPF e DKIM do seu domínio nele, senão
-os e-mails tendem a cair no spam.
+Usado na recuperação de senha, nos lembretes e nos avisos de erro. Há dois jeitos:
+
+- **Brevo pela API** (`BREVO_API_KEY`): sai por HTTPS e funciona em qualquer hospedagem.
+- **SMTP** (`EMAIL_URL`): qualquer serviço (Resend, Amazon SES, Mailgun...). Confira
+  antes se a hospedagem deixa: o Railway bloqueia SMTP nos planos abaixo do Pro.
+
+Configure SPF e DKIM do seu domínio no serviço, senão os e-mails tendem a cair no spam.
 
 ## Backup
 
