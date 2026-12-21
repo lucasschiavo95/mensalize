@@ -1,0 +1,24 @@
+{% load static %}<!doctype html>
+{% comment %}
+Base das páginas de erro (404, 500...). Não estende base.html: a 500 é montada sem
+contexto (sem usuário, sem organização), então aqui só entra o que não depende dele.
+{% endcomment %}
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Mensalize</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <main class="max-w-5xl mx-auto px-4 py-10">
+    <a href="/" class="mx-auto mb-6 flex w-fit items-center gap-2 py-1 text-lg font-semibold"><img src="{% static 'img/logo.svg' %}" width="28" height="28" alt="">Mensalize</a>
+    <div class="max-w-md mx-auto bg-white p-6 rounded-xl shadow-sm">
+      <h1 class="text-xl font-semibold">{% block title_pagina %}{% endblock %}</h1>
+      <div class="mt-2 space-y-2 text-sm text-gray-600">{% block texto %}{% endblock %}</div>
+      <a href="/" class="mt-5 inline-block bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm">Ir para o início</a>
+    </div>
+  </main>
+</body>
+</html>
