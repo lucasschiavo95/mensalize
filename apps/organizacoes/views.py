@@ -12,8 +12,9 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.alunos.models import Aluno, Matricula, Plano
+from apps.financeiro.gateways import mercadopago
 from apps.financeiro.models import Cobranca
-from apps.financeiro.views import _link_whatsapp, tem_pix
+from apps.financeiro.whatsapp import por_link_whatsapp, tem_pix
 
 from .decorators import requer_organizacao
 from .forms import CadastroForm, EntrarForm, OnboardingForm
@@ -144,19 +145,19 @@ def dashboard(request):
             default=0,
         ),
     )
-    vencidas = cobrancas.filter(status=Cobranca.Status.PENDENTE, vencimento__lt=hoje).select_related("matricula__aluno")
+    vencidas = cobrancas.vencidas().select_related("matricula__aluno")
     resumo["inadimplentes"] = vencidas.aggregate(n=Count("matricula__aluno", distinct=True))["n"]
     proximas = (
-        cobrancas.filter(status=Cobranca.Status.PENDENTE, vencimento__gte=hoje)
+        cobrancas.pendentes()
+        .filter(vencimento__gte=hoje)
         .select_related("matricula__aluno")
         .order_by("vencimento")[:10]
     )
     com_pix = tem_pix(request.organizacao)
-    mp_disponivel = bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
+    mp_disponivel = mercadopago.configurado()
     passos = _primeiros_passos(request.organizacao, mp_disponivel=mp_disponivel, com_pix=com_pix)
     vencidas_lista = list(vencidas[:10])
-    for c in vencidas_lista:
-        c.link_whatsapp = _link_whatsapp(request, c, com_pix)
+    por_link_whatsapp(request, vencidas_lista)
     return render(
         request,
         "organizacoes/dashboard.html",

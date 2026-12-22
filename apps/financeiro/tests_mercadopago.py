@@ -4,8 +4,10 @@ import hashlib
 import hmac
 import json
 from datetime import date, timedelta
+from io import StringIO
 from unittest.mock import MagicMock, patch
 
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -101,6 +103,39 @@ class TokensTest(BaseMP):
         self.assertEqual(conta.access_token, "APP_USR-novo")
         self.assertEqual(conta.refresh_token, "TG-novo")
         self.assertGreater(conta.expira_em, timezone.now() + timedelta(days=170))
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.post")
+    def test_pix_recusado_nao_perde_o_token_novo(self, post):
+        """O refresh token só vale uma vez. Renovar no meio da geração do Pix perdia o novo
+        quando o Mercado Pago recusava a cobrança (a transação é desfeita)."""
+        conta = conectar(self.org)
+        conta.expira_em = timezone.now() + timedelta(days=29)
+        conta.save()
+        novo = {"access_token": "APP_USR-novo", "refresh_token": "TG-novo", "user_id": 9001, "expires_in": 15552000}
+
+        def responder(url, **_):
+            return resposta(200, novo) if url.endswith("/oauth/token") else resposta(400, {"message": "recusado"})
+
+        post.side_effect = responder
+        self.assertEqual(gerar_pix_pendentes(), 0)  # ainda faltam 29 dias: usa o token atual
+        self.assertEqual([c.args[0].endswith("/v1/payments") for c in post.call_args_list], [True])
+
+        call_command("rotina", stdout=StringIO())
+        conta.refresh_from_db()
+        self.assertEqual((conta.access_token, conta.refresh_token), ("APP_USR-novo", "TG-novo"))
+        # A rotina renova primeiro, e o Pix já sai com o token novo
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer APP_USR-novo")
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.post")
+    def test_token_quase_vencido_renova_na_hora(self, post):
+        """Último recurso, se a rotina ficou parada."""
+        conta = conectar(self.org)
+        conta.expira_em = timezone.now() + timedelta(hours=2)
+        conta.save()
+        novo = {"access_token": "APP_USR-novo", "refresh_token": "TG-novo", "user_id": 9001, "expires_in": 15552000}
+        post.side_effect = [resposta(200, novo), resposta(201, pagamento_mp())]
+        criar_pix(self.cobranca.pk)
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer APP_USR-novo")
 
 
 class OAuthTest(BaseMP):
@@ -427,10 +462,6 @@ class ComandoTestarMercadoPagoTest(TestCase):
     @patch("apps.financeiro.gateways.mercadopago.requests.get")
     @patch("apps.financeiro.gateways.mercadopago.requests.post")
     def test_comando_roda_e_desfaz(self, post, get):
-        from io import StringIO
-
-        from django.core.management import call_command
-
         def criar(url, json, **kw):
             dados = pagamento_mp(pid="777", ref=json["external_reference"], valor=json["transaction_amount"])
             get.return_value = resposta(200, dados)
@@ -468,13 +499,24 @@ class CancelarComPixTest(ComPixMP):
 
     @patch("apps.financeiro.gateways.mercadopago.requests.get")
     @patch("apps.financeiro.gateways.mercadopago.requests.put")
-    def test_pix_ja_pago_nao_deixa_cancelar(self, put, get):
+    def test_pix_ja_pago_vira_paga_em_vez_de_cancelada(self, put, get):
         put.return_value = resposta(400, {"message": "cannot cancel"})
         get.return_value = resposta(200, pagamento_mp(status="approved", ref=f"cobranca:{self.cobranca.pk}"))
-        with self.assertRaisesMessage(GatewayErro, "já foi pago"):
-            self.cancelar()
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("cobranca_cancelar", args=[self.cobranca.pk]))
+        self.assertContains(resp, "já tinha sido pago")
         self.cobranca.refresh_from_db()
-        self.assertEqual(self.cobranca.status, Cobranca.Status.PENDENTE)
+        self.assertEqual((self.cobranca.status, self.cobranca.forma_pagamento), ("paga", "pix"))
+
+    @patch("apps.financeiro.gateways.mercadopago.requests.put")
+    def test_mercado_pago_desconectado_avisa_que_o_pix_ainda_vale(self, put):
+        ContaMercadoPago.objects.all().delete()
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("cobranca_cancelar", args=[self.cobranca.pk]))
+        self.assertContains(resp, "o Pix ainda pode ser pago")
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.status, Cobranca.Status.CANCELADA)
+        put.assert_not_called()
 
     @patch("apps.financeiro.gateways.mercadopago.requests.get")
     @patch("apps.financeiro.gateways.mercadopago.requests.put")

@@ -36,14 +36,18 @@ def login_bloqueado(username: str) -> bool:
     return cache.get(_chave(username), 0) >= settings.LOGIN_MAX_TENTATIVAS
 
 
-def registrar_falha(username: str) -> None:
-    chave = _chave(username)
-    # O prazo conta a partir da primeira falha e não é renovado a cada nova
-    cache.add(chave, 0, timeout=settings.LOGIN_BLOQUEIO_MINUTOS * 60)
+def _contar(chave: str, prazo: int) -> int:
+    """Soma 1 e devolve o total. O prazo (segundos) conta a partir do primeiro e não é renovado."""
+    cache.add(chave, 0, timeout=prazo)
     try:
-        cache.incr(chave)
+        return cache.incr(chave)
     except ValueError:  # expirou entre o add e o incr
-        cache.set(chave, 1, timeout=settings.LOGIN_BLOQUEIO_MINUTOS * 60)
+        cache.set(chave, 1, timeout=prazo)
+        return 1
+
+
+def registrar_falha(username: str) -> None:
+    _contar(_chave(username), settings.LOGIN_BLOQUEIO_MINUTOS * 60)
 
 
 def limpar_falhas(username: str) -> None:
@@ -53,13 +57,7 @@ def limpar_falhas(username: str) -> None:
 def pode_pedir_nova_senha(email: str) -> bool:
     """Conta um pedido de nova senha para o e-mail; False se passou do limite da hora."""
     chave = "nova-senha:" + hashlib.sha256((email or "").strip().lower().encode()).hexdigest()
-    cache.add(chave, 0, timeout=60 * 60)
-    try:
-        pedidos = cache.incr(chave)
-    except ValueError:
-        cache.set(chave, 1, timeout=60 * 60)
-        pedidos = 1
-    return pedidos <= settings.RECUPERAR_SENHA_MAX_POR_HORA
+    return _contar(chave, 60 * 60) <= settings.RECUPERAR_SENHA_MAX_POR_HORA
 
 
 class ModelBackendComLimite(ModelBackend):

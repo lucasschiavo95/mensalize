@@ -15,20 +15,21 @@ from apps.financeiro import lembretes, services
 
 logger = logging.getLogger(__name__)
 
-# (módulo, função, o que ela devolve). A cobrança vem antes do Pix e dos
+# (módulo, função, o que ela devolve). Os tokens vêm primeiro, para as outras etapas
+# usarem os novos. A cobrança vem antes do Pix e dos
 # lembretes, para os alunos já receberem o lembrete da cobrança nova.
 ETAPAS = [
+    (services, "renovar_tokens_vencendo", "token(s) do Mercado Pago renovado(s)"),
     (services, "gerar_cobrancas", "cobrança(s) criada(s)"),
     (services, "cancelar_pix_de_baixas", "Pix cancelado(s) de cobranças com baixa manual"),
     (services, "gerar_pix_pendentes", "Pix gerado(s)"),
     (lembretes, "enviar_lembretes", "lembrete(s) enviado(s)"),
     (services, "reprocessar_webhooks_pendentes", "webhook(s) reprocessado(s)"),
-    (services, "renovar_tokens_vencendo", "token(s) do Mercado Pago renovado(s)"),
 ]
 
 
 class Command(BaseCommand):
-    help = "Gera cobranças e Pix, envia lembretes, reprocessa webhooks e renova tokens. Rode de hora em hora."
+    help = "Renova tokens, gera cobranças e Pix, envia lembretes e reprocessa webhooks. Rode de hora em hora."
 
     def handle(self, *args, **options):
         falhas = []

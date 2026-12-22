@@ -4,6 +4,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from apps.alunos import views as alunos
+from apps.alunos import views_importacao as importacao
 from apps.financeiro import views as financeiro
 from apps.financeiro import views_mercadopago as mp
 from apps.organizacoes import views as org
@@ -25,8 +26,8 @@ urlpatterns = [
     path("privacidade/", org.privacidade, name="privacidade"),
     path("alunos/", alunos.alunos_lista, name="alunos_lista"),
     path("alunos/novo/", alunos.aluno_form, name="aluno_novo"),
-    path("alunos/importar/", alunos.alunos_importar, name="alunos_importar"),
-    path("alunos/importar/desfazer/", alunos.alunos_importar_desfazer, name="alunos_importar_desfazer"),
+    path("alunos/importar/", importacao.alunos_importar, name="alunos_importar"),
+    path("alunos/importar/desfazer/", importacao.alunos_importar_desfazer, name="alunos_importar_desfazer"),
     path("alunos/<int:pk>/", alunos.aluno_detalhe, name="aluno_detalhe"),
     path("alunos/<int:pk>/editar/", alunos.aluno_form, name="aluno_editar"),
     path("matriculas/<int:pk>/editar/", alunos.matricula_editar, name="matricula_editar"),

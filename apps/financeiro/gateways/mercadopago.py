@@ -27,14 +27,23 @@ logger = logging.getLogger(__name__)
 
 API = "https://api.mercadopago.com"
 URL_AUTORIZACAO = "https://auth.mercadopago.com.br/authorization"
-TIMEOUT = 15  # segundos
+# Segundos. Cancelar um Pix pode levar duas chamadas, e o Gunicorn corta a requisição aos 30
+TIMEOUT = 10
 
 # Quantos dias depois do vencimento (ou de hoje, se já venceu) o QR Code Pix continua válido
 DIAS_VALIDADE_APOS_VENCIMENTO = 10
 # O Mercado Pago limita a validade do Pix; ficamos abaixo de 30 dias
 VALIDADE_MAXIMA = timedelta(days=29)
-# Renova o token quando faltar menos que isso para expirar (ele vale 180 dias)
+# A rotina renova o token quando falta menos que isso para expirar (ele vale 180 dias)
 RENOVAR_ANTES = timedelta(days=30)
+# Só se a rotina ficou parada: renova na hora de usar. É o último recurso, porque aqui pode
+# haver uma transação aberta, e se ela for desfeita o token novo se perde
+RENOVAR_NA_HORA = timedelta(days=1)
+
+
+def configurado() -> bool:
+    """O servidor tem as credenciais do aplicativo (sem elas, ninguém consegue conectar)."""
+    return bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
 
 
 # --------------------------------------------------------------------------- OAuth
@@ -96,7 +105,7 @@ class MercadoPagoGateway:
         self.conta = conta
 
     def _headers(self, extra=None):
-        if self.conta.expira_em - timezone.now() < RENOVAR_ANTES:
+        if self.conta.expira_em - timezone.now() < RENOVAR_NA_HORA:
             renovar_token(self.conta)
         return {"Authorization": f"Bearer {self.conta.access_token}", **(extra or {})}
 

@@ -86,6 +86,12 @@ class PrimeiraMatriculaForm(forms.Form):
         return dados
 
 
+def primeira_matricula_form(dados, organizacao):
+    """O formulário acima, ou None enquanto não há plano para escolher."""
+    form = PrimeiraMatriculaForm(dados, organizacao=organizacao, prefix="matricula")
+    return form if form.fields["plano"].queryset.exists() else None
+
+
 class ImportarForm(forms.Form):
     lista = forms.CharField(
         label="Lista de alunos",

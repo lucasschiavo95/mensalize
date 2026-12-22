@@ -4,13 +4,21 @@ from django.db import models
 from django.utils import timezone
 
 from apps.alunos.models import Matricula
-from apps.organizacoes.models import DaOrganizacao, Organizacao
+from apps.organizacoes.models import DaOrganizacao, DaOrganizacaoQuerySet, Organizacao
 
 from .cripto import criptografar, descriptografar
 
 
 def gerar_token():
     return secrets.token_urlsafe(16)
+
+
+class CobrancaQuerySet(DaOrganizacaoQuerySet):
+    def pendentes(self):
+        return self.filter(status=Cobranca.Status.PENDENTE)
+
+    def vencidas(self):
+        return self.pendentes().filter(vencimento__lt=timezone.localdate())
 
 
 class Cobranca(DaOrganizacao):
@@ -51,6 +59,8 @@ class Cobranca(DaOrganizacao):
     cancelada_em = models.DateTimeField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
+    objects = CobrancaQuerySet.as_manager()
+
     class Meta:
         ordering = ["-vencimento"]
         constraints = [
@@ -64,14 +74,10 @@ class Cobranca(DaOrganizacao):
 
     @property
     def vencida(self):
-        from django.utils import timezone
-
         return self.status == self.Status.PENDENTE and self.vencimento < timezone.localdate()
 
     @property
     def pix_valido(self):
-        from django.utils import timezone
-
         return bool(self.pix_copia_cola) and (self.pix_expira_em is None or self.pix_expira_em > timezone.now())
 
     @property

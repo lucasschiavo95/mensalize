@@ -11,8 +11,9 @@ from apps.alunos.models import Matricula
 
 from . import avisos
 from .gateways.base import GatewayErro, PixJaPago, PixNaoConfigurado
-from .gateways.mercadopago import MercadoPagoGateway, renovar_token
+from .gateways.mercadopago import RENOVAR_ANTES, MercadoPagoGateway, renovar_token
 from .models import Cobranca, ContaMercadoPago, EventoWebhook
+from .templatetags.dinheiro import reais
 
 logger = logging.getLogger(__name__)
 
@@ -97,14 +98,6 @@ def gerar_cobrancas(hoje: date | None = None, matriculas=None) -> int:
     return criadas
 
 
-FORMAS_BAIXA_MANUAL = {
-    Cobranca.FormaPagamento.DINHEIRO,
-    Cobranca.FormaPagamento.TRANSFERENCIA,
-    Cobranca.FormaPagamento.PIX,
-    Cobranca.FormaPagamento.OUTRO,
-}
-
-
 class BaixaInvalida(Exception):
     pass
 
@@ -118,7 +111,7 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
     - o Pix já tinha sido pago: a cobrança fica paga por Pix, não pela forma escolhida;
     - o gateway não respondeu: a baixa vale, e a rotina tenta cancelar o Pix depois.
     """
-    if forma not in FORMAS_BAIXA_MANUAL:
+    if forma not in Cobranca.FormaPagamento.values:
         raise BaixaInvalida(f"Forma de pagamento inválida: {forma!r}.")
     aviso = ""
     with transaction.atomic():
@@ -127,19 +120,16 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
             raise BaixaInvalida(
                 f"A cobrança está {atual.get_status_display().lower()}; só dá para dar baixa em pendente."
             )
-        tinha_pix = atual.pix_valido
         try:
-            cancelado = _cancelar_pix(atual)
+            if _cancelar_pix(atual):
+                atual.limpar_pix()
+            elif atual.pix_valido:
+                aviso = PIX_AINDA_VALE
         except PixJaPago as e:
-            problema = _aplicar_situacao(atual, e.situacao)
-            if problema:
-                raise BaixaInvalida(problema) from e
-            return "O Pix desta cobrança já tinha sido pago: ela foi marcada como paga por Pix."
+            return _pagar_com_pix(atual, e.situacao)
         except GatewayErro as e:
             logger.warning("Pix da cobrança %s não cancelado na baixa manual: %s", atual.pk, e)
-            cancelado = False
-        if tinha_pix and not cancelado:
-            aviso = "Baixa feita, mas o Pix ainda pode ser pago. Avise quem paga para não usar o código."
+            aviso = PIX_AINDA_VALE if atual.pix_valido else ""
         atual.status = Cobranca.Status.PAGA
         atual.forma_pagamento = forma
         atual.pago_em = timezone.now()
@@ -148,19 +138,27 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
     return aviso
 
 
-def _cancelar_pix(cobranca: Cobranca) -> bool:
-    """Cancela no gateway o Pix da cobrança, se houver, e o esquece (sem salvar).
+PIX_AINDA_VALE = "Feito, mas o Pix ainda pode ser pago. Avise quem paga para não usar o código."
 
-    False se não dá para cancelar porque o gateway foi desconectado. Levanta
-    PixJaPago ou GatewayErro."""
+
+def _cancelar_pix(cobranca: Cobranca) -> bool:
+    """Cancela no gateway o Pix da cobrança, se houver. False se não dá para cancelar
+    porque o gateway foi desconectado. Levanta PixJaPago ou GatewayErro."""
     if not cobranca.gateway_id:
         return True
     gateway = gateway_da_organizacao(cobranca.organizacao)
     if gateway is None:
         return False
     gateway.cancelar(cobranca.gateway_id)
-    cobranca.limpar_pix()
     return True
+
+
+def _pagar_com_pix(cobranca: Cobranca, situacao) -> str:
+    """O Pix foi pago antes de chegar o aviso do gateway: registra agora e diz isso a quem clicou."""
+    problema = _aplicar_situacao(cobranca, situacao)
+    if problema:
+        raise BaixaInvalida(problema)
+    return "O Pix desta cobrança já tinha sido pago: ela foi marcada como paga por Pix."
 
 
 def cancelar_pix_de_baixas() -> int:
@@ -183,6 +181,7 @@ def cancelar_pix_de_baixas() -> int:
                 continue  # desfizeram a baixa agora há pouco: o Pix volta a valer
             try:
                 if _cancelar_pix(cobranca):
+                    cobranca.limpar_pix()
                     cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
                     cancelados += 1
             except PixJaPago as e:
@@ -212,23 +211,27 @@ def desfazer_baixa(cobranca: Cobranca) -> None:
         atual.save(update_fields=["status", "pago_em", "forma_pagamento", "baixa_manual", "pago_em_dobro_em"])
 
 
-def cancelar_cobranca(cobranca: Cobranca) -> None:
+def cancelar_cobranca(cobranca: Cobranca) -> str:
     """Cancela uma cobrança pendente. Se houver Pix no gateway, cancela lá primeiro.
 
-    Se o gateway não deixar cancelar (ex.: o Pix acabou de ser pago), levanta
-    GatewayErro e a cobrança continua pendente.
+    Devolve um aviso para quem cancelou, se houver. Se o Pix já tinha sido pago, a cobrança
+    fica paga; se o gateway não responder, levanta GatewayErro e ela continua pendente.
     """
+    aviso = ""
     with transaction.atomic():
         atual = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=cobranca.pk)
         if atual.status != Cobranca.Status.PENDENTE:
             raise BaixaInvalida("Só dá para cancelar uma cobrança pendente.")
-        if atual.gateway_id:
-            gateway = gateway_da_organizacao(atual.organizacao)
-            if gateway is not None:
-                gateway.cancelar(atual.gateway_id)
+        try:
+            if not _cancelar_pix(atual) and atual.pix_valido:
+                aviso = PIX_AINDA_VALE
+        except PixJaPago as e:
+            return _pagar_com_pix(atual, e.situacao)
+        # O gateway_id fica: se o Pix for pago mesmo assim, o webhook acha a cobrança
         atual.status = Cobranca.Status.CANCELADA
         atual.cancelada_em = timezone.now()
         atual.save(update_fields=["status", "cancelada_em"])
+    return aviso
 
 
 # ------------------------------------------------------------------ Pix (gateway)
@@ -260,7 +263,7 @@ def criar_pix(cobranca_id: int) -> Cobranca:
         cobranca.pix_copia_cola = pix.copia_cola
         cobranca.pix_qr_code_base64 = pix.qr_code_base64
         cobranca.pix_expira_em = pix.expira_em
-        cobranca.save(update_fields=["gateway_id", "pix_copia_cola", "pix_qr_code_base64", "pix_expira_em"])
+        cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
         return cobranca
 
 
@@ -322,7 +325,10 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
         cobranca = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
         if situacao.aprovado and cobranca.status in (Cobranca.Status.PENDENTE, Cobranca.Status.CANCELADA):
             if situacao.valor_centavos != cobranca.valor_centavos:
-                return f"Valor pago ({situacao.valor_centavos}) diferente do cobrado ({cobranca.valor_centavos})."
+                return (
+                    f"Valor pago ({reais(situacao.valor_centavos)}) diferente do cobrado "
+                    f"({reais(cobranca.valor_centavos)})."
+                )
             aviso = ""
             if cobranca.status == Cobranca.Status.CANCELADA:
                 # O dinheiro entrou: a cobrança é reaberta como paga e o dono é avisado no log
@@ -333,7 +339,7 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
             cobranca.baixa_manual = False
             cobranca.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual"])
             return aviso
-        elif situacao.aprovado and cobranca.status == Cobranca.Status.PAGA and cobranca.baixa_manual:
+        if situacao.aprovado and cobranca.status == Cobranca.Status.PAGA and cobranca.baixa_manual:
             if cobranca.pago_em_dobro_em:
                 return ""  # notificação repetida do mesmo Pix
             cobranca.pago_em_dobro_em = situacao.pago_em or timezone.now()
@@ -341,20 +347,20 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
             # Só depois de gravar: o e-mail não pode sair se a transação for desfeita
             transaction.on_commit(partial(avisos.avisar_pagamento_em_dobro, cobranca.pk))
             return "Pix pago numa cobrança que já tinha baixa manual: pagamento em dobro."
-        elif situacao.estornado and cobranca.pago_em_dobro_em:
+        if situacao.estornado and cobranca.pago_em_dobro_em:
             # O dono devolveu o Pix: resta a baixa manual
             cobranca.pago_em_dobro_em = None
             cobranca.limpar_pix()
             cobranca.save(update_fields=["pago_em_dobro_em", *Cobranca.CAMPOS_PIX])
             return "Pix pago em dobro foi devolvido."
-        elif situacao.estornado and cobranca.status == Cobranca.Status.PAGA and not cobranca.baixa_manual:
+        if situacao.estornado and cobranca.status == Cobranca.Status.PAGA and not cobranca.baixa_manual:
             cobranca.status = Cobranca.Status.PENDENTE
             cobranca.pago_em = None
             cobranca.forma_pagamento = ""
             cobranca.limpar_pix()
             cobranca.save()
             return f"Pagamento {situacao.status}: cobrança voltou para pendente."
-        elif situacao.cancelado and cobranca.status == Cobranca.Status.PENDENTE:
+        if situacao.cancelado and cobranca.status == Cobranca.Status.PENDENTE:
             # Pix expirado/cancelado: libera para gerar um novo
             cobranca.limpar_pix()
             cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
@@ -386,7 +392,9 @@ def reprocessar_webhooks_pendentes() -> int:
 
 
 def renovar_tokens_vencendo() -> int:
-    limite = timezone.now() + timedelta(days=30)
+    """Fora de transação de propósito: o refresh token só vale uma vez, e se o novo se
+    perdesse num rollback o negócio teria de conectar o Mercado Pago de novo."""
+    limite = timezone.now() + RENOVAR_ANTES
     renovados = 0
     for conta in ContaMercadoPago.objects.filter(expira_em__lt=limite):
         try:

@@ -46,7 +46,7 @@ def configuracoes(request):
         "financeiro/configuracoes.html",
         {
             "conta": conta,
-            "mp_configurado": bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET),
+            "mp_configurado": mp.configurado(),
             "email_do_dono": org.email_do_dono,
             "alunos_sem_email": sem_email,
         },
@@ -69,7 +69,7 @@ def lembretes_alternar(request):
 @require_POST
 @requer_organizacao
 def mp_conectar(request):
-    if not (settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET):
+    if not mp.configurado():
         messages.error(request, "As credenciais do Mercado Pago não estão configuradas no servidor.")
         return redirect("configuracoes")
     # "state" aleatório guardado na sessão: impede que alguém conecte a conta dele na sua organização

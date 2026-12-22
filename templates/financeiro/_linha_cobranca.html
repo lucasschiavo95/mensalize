@@ -15,7 +15,7 @@ No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo
     <span class="block sm:hidden text-xs">{% include "financeiro/_status_cobranca.html" %}</span>
     {% with ultimo=c.ultimo_lembrete_em %}{% if ultimo %}<span class="block text-xs text-gray-500 mt-0.5">Lembrete enviado {{ ultimo|date:"d/m" }}</span>{% endif %}{% endwith %}
     {% if c.pago_em_dobro_em %}<span class="block text-xs text-red-700 mt-1">Paga duas vezes: também por Pix em {{ c.pago_em_dobro_em|date:"d/m" }}. Devolva um dos valores.</span>{% endif %}
-    {% if erro %}<span class="block text-xs text-red-700 mt-1">{{ erro }}</span>{% endif %}
+    {% if aviso %}<span class="block text-xs text-red-700 mt-1">{{ aviso }}</span>{% endif %}
   </td>
   <td class="p-3 hidden sm:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
   <td class="p-3 whitespace-nowrap font-medium sm:font-normal">{{ c.valor_centavos|reais }}</td>
