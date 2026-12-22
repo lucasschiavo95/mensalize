@@ -66,7 +66,7 @@ class DaOrganizacao(models.Model):
 
 # Data da versão atual dos termos de uso e da política de privacidade. Ao mudar
 # o texto de templates/legal/, atualize esta data: o aceite guarda a versão.
-TERMOS_VERSAO = "2026-12-16"
+TERMOS_VERSAO = "2026-12-22"
 
 
 class AceiteTermos(models.Model):

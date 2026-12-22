@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.financeiro.dados import apagar_alunos
 from apps.financeiro.models import Cobranca
 from apps.financeiro.services import gerar_cobrancas, primeiro_vencimento, quando_gera
 from apps.organizacoes.decorators import requer_organizacao
@@ -147,9 +148,7 @@ def alunos_importar_desfazer(request):
         )
         return redirect("alunos_lista")
     n = alunos.count()
-    cobrancas.delete()  # os lembretes enviados (Notificacao) vão junto
-    Matricula.objects.filter(aluno__in=alunos).delete()
-    alunos.delete()
+    apagar_alunos(alunos)
     cache.delete(_chave_importacao(request.organizacao, dados["conferido"]))
     request.session.pop("ultima_importacao", None)
     messages.success(request, "Importação desfeita: " + _plural(n, "aluno removido.", "alunos removidos."))

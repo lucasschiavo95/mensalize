@@ -357,7 +357,7 @@ class DesfazerECancelarTest(TestCase):
         # regressão: a linha da tabela quebrava (erro 500) fora da página do aluno
         resp = self.client.get(reverse("cobrancas_lista"))
         self.assertContains(resp, reverse("aluno_detalhe", args=[self.c.matricula.aluno_id]))
-        self.assertContains(resp, "Cancelar")
+        self.assertContains(resp, "Editar")
 
     def test_get_e_recusado(self):
         self.assertEqual(self.client.get(reverse("cobranca_cancelar", args=[self.c.pk])).status_code, 405)
@@ -385,7 +385,7 @@ class FormaDaBaixaTest(TestCase):
         self.assertContains(resp, '"forma": "dinheiro"')
         self.assertContains(resp, '"forma": "transferencia"')
         self.assertContains(resp, "Pix direto ou transferência")
-        self.assertNotContains(resp, "Cancelar</button>")  # na escolha, só as formas e Voltar
+        self.assertNotContains(resp, "Editar</button>")  # na escolha, só as formas e Voltar
         self.c.refresh_from_db()
         self.assertEqual(self.c.status, Cobranca.Status.PENDENTE)  # perguntar não grava nada
 

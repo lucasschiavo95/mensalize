@@ -19,5 +19,8 @@
       <a href="{% if aluno %}{% url 'aluno_detalhe' aluno.pk %}{% else %}{% url 'alunos_lista' %}{% endif %}" class="acao-discreta">Cancelar</a>
     </div>
   </form>
+  {% if aluno %}
+  <div class="mt-6 border-t border-gray-200 pt-4"><a href="{% url 'aluno_excluir' aluno.pk %}" class="acao-perigo -ml-3">Excluir aluno</a></div>
+  {% endif %}
 </div>
 {% endblock %}

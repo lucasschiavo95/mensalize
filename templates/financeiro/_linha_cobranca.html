@@ -21,25 +21,43 @@ No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo
   <td class="p-3 whitespace-nowrap font-medium sm:font-normal">{{ c.valor_centavos|reais }}</td>
   <td class="p-3 hidden sm:table-cell">{% include "financeiro/_status_cobranca.html" %}</td>
   <td class="w-full sm:w-auto sm:p-3 sm:text-right sm:whitespace-nowrap">
-    {% if c.status == "pendente" or c.status == "paga" and c.baixa_manual %}
-    <div class="flex flex-wrap items-center gap-2 px-3 pb-3 sm:flex-nowrap sm:justify-end sm:p-0">
-    {% if c.status == "pendente" and escolher_forma %}
-      {# Segundo passo do "Dar baixa": como o dinheiro chegou. O Pix pelo Mercado Pago dá baixa sozinho. #}
+    {% if c.status == "pendente" and passo == "editar" %}
+    <form hx-post="{% url 'cobranca_editar' c.pk %}" hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" class="px-3 pb-3 text-left sm:ml-auto sm:w-80 sm:p-0 sm:whitespace-normal">
+      <input type="hidden" name="contexto" value="{{ contexto }}">
+      <div class="grid grid-cols-2 items-end gap-3">{{ form.as_div }}</div>
+      {% if c.gateway_id %}<p class="mb-3 text-xs text-gray-600">Se o valor mudar, o Pix antigo deixa de funcionar e o link passa a mostrar um novo.</p>{% endif %}
+      <button class="acao">Salvar</button>
+      <button type="button" class="acao-discreta" hx-get="{% url 'cobranca_linha' c.pk %}?contexto={{ contexto }}"
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Voltar</button>
+      <button type="button" class="acao-perigo" hx-post="{% url 'cobranca_cancelar' c.pk %}"
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML"
+              hx-confirm="Cancelar a cobrança de {{ c.valor_centavos|reais }} ({{ c.competencia|date:'m/Y' }})?{% if c.gateway_id %} O Pix dela deixa de funcionar.{% endif %}">Cancelar cobrança</button>
+    </form>
+    {% elif c.status != "paga" or c.baixa_manual %}
+    <div class="flex flex-wrap items-center gap-2 px-3 pb-3 sm:justify-end sm:p-0{% if passo != "forma" %} sm:flex-nowrap{% endif %}">
+    {% if c.status == "pendente" and passo == "forma" %}
+      {# Segundo passo do "Dar baixa": quando e como o dinheiro chegou. O Pix pelo Mercado Pago dá baixa sozinho. #}
+      <span class="flex w-full items-center gap-2 sm:justify-end">
+        <label for="recebido-{{ c.pk }}" class="text-sm text-gray-700">Recebeu em</label>
+        <input type="date" id="recebido-{{ c.pk }}" name="recebido_em" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" class="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+      </span>
       <span id="forma-{{ c.pk }}" class="w-full text-sm text-gray-700 sm:w-auto">Recebeu como?</span>
       <button class="acao" autofocus aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro", "contexto": "{{ contexto }}"}'
-              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Dinheiro</button>
+              hx-include="#recebido-{{ c.pk }}" hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Dinheiro</button>
       <button class="acao" aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "transferencia", "contexto": "{{ contexto }}"}'
-              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Pix direto ou transferência</button>
+              hx-include="#recebido-{{ c.pk }}" hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Pix direto ou transferência</button>
       <button class="acao-discreta" hx-get="{% url 'cobranca_linha' c.pk %}?contexto={{ contexto }}"
               hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Voltar</button>
     {% elif c.status == "pendente" %}
       {% if c.link_whatsapp %}<a href="{{ c.link_whatsapp }}" target="_blank" class="acao">WhatsApp</a>{% endif %}
       <button class="acao" hx-get="{% url 'cobranca_linha' c.pk %}?escolher=forma&amp;contexto={{ contexto }}"
               hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Dar baixa</button>
-      <button class="acao-discreta" hx-post="{% url 'cobranca_cancelar' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
-              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML"
-              hx-confirm="Cancelar a cobrança de {{ c.valor_centavos|reais }} ({{ c.competencia|date:'m/Y' }})? O Pix dela deixa de funcionar.">Cancelar</button>
-    {% elif c.status == "paga" and c.baixa_manual %}
+      <button class="acao" hx-get="{% url 'cobranca_linha' c.pk %}?escolher=editar&amp;contexto={{ contexto }}"
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Editar</button>
+    {% elif c.status == "cancelada" %}
+      <button class="acao" hx-post="{% url 'cobranca_reabrir' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Reabrir</button>
+    {% else %}
       <button class="acao" hx-post="{% url 'cobranca_desfazer_baixa' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
               hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML"{% if c.pago_em_dobro_em %}
               hx-confirm="Ficar só com o Pix? A baixa manual é desfeita e a cobrança continua paga, por Pix.">Ficar com o Pix{% else %}

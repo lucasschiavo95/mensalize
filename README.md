@@ -9,7 +9,7 @@ Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
 
 ![Painel com o resumo do mês, cobranças em atraso e próximos vencimentos](docs/img/painel.png)
 
-![Lista de cobranças com filtros, WhatsApp, baixa manual e cancelamento](docs/img/cobrancas.png)
+![Lista de cobranças com filtros, WhatsApp, baixa manual e edição](docs/img/cobrancas.png)
 
 <p align="center">
   <img src="docs/img/pix-celular.png" width="300" alt="Página de pagamento por Pix que o aluno abre no celular">
@@ -27,7 +27,9 @@ Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
 - Cobranças geradas sozinhas todo mês, sem duplicar e sem pular meses
 - Pix pelo Mercado Pago de cada negócio, com baixa automática pelo webhook
 - Link de pagamento para mandar no WhatsApp; lembretes por e-mail antes e depois do vencimento
-- Baixa manual (dinheiro, transferência), que pode ser desfeita
+- Baixa manual (dinheiro, transferência), com a data do pagamento, e que pode ser desfeita
+- Correção de valor e vencimento de uma cobrança; a cancelada pode ser reaberta
+- Cópia dos dados em planilhas, exclusão de aluno e encerramento da conta (LGPD)
 - Vários negócios no mesmo sistema, cada um vendo só os próprios dados
 
 Feito com Django 6, HTMX e Tailwind. Roda com SQLite no seu computador e

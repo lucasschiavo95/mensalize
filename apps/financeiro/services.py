@@ -1,5 +1,5 @@
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import partial
 
 from django.conf import settings
@@ -102,8 +102,22 @@ class BaixaInvalida(Exception):
     pass
 
 
-def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
+def _momento_do_pagamento(recebido_em: date | None):
+    hoje = timezone.localdate()
+    if recebido_em is None or recebido_em == hoje:
+        return timezone.now()
+    if recebido_em > hoje:
+        raise BaixaInvalida("A data do pagamento não pode estar no futuro.")
+    if recebido_em.year < 2000:
+        raise BaixaInvalida("Confira o ano da data do pagamento.")
+    return timezone.make_aware(datetime.combine(recebido_em, time(12)))
+
+
+def dar_baixa_manual(cobranca: Cobranca, forma: str, recebido_em: date | None = None) -> str:
     """Marca como paga uma cobrança PENDENTE. Recusa cobrança paga/cancelada e forma inválida.
+
+    `recebido_em` é o dia em que o dinheiro entrou (vazio = agora): define em que mês o
+    valor conta como recebido.
 
     Se ela tiver Pix no gateway, cancela, para ninguém pagar de novo. Devolve um
     aviso para quem deu a baixa, se houver:
@@ -113,6 +127,7 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
     """
     if forma not in Cobranca.FormaPagamento.values:
         raise BaixaInvalida(f"Forma de pagamento inválida: {forma!r}.")
+    pago_em = _momento_do_pagamento(recebido_em)
     aviso = ""
     with transaction.atomic():
         atual = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=cobranca.pk)
@@ -132,7 +147,7 @@ def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
             aviso = PIX_AINDA_VALE if atual.pix_valido else ""
         atual.status = Cobranca.Status.PAGA
         atual.forma_pagamento = forma
-        atual.pago_em = timezone.now()
+        atual.pago_em = pago_em
         atual.baixa_manual = True
         atual.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual", *Cobranca.CAMPOS_PIX])
     return aviso
@@ -223,14 +238,56 @@ def cancelar_cobranca(cobranca: Cobranca) -> str:
         if atual.status != Cobranca.Status.PENDENTE:
             raise BaixaInvalida("Só dá para cancelar uma cobrança pendente.")
         try:
-            if not _cancelar_pix(atual) and atual.pix_valido:
+            if _cancelar_pix(atual):
+                atual.apagar_codigo_pix()
+            elif atual.pix_valido:
                 aviso = PIX_AINDA_VALE
         except PixJaPago as e:
             return _pagar_com_pix(atual, e.situacao)
-        # O gateway_id fica: se o Pix for pago mesmo assim, o webhook acha a cobrança
         atual.status = Cobranca.Status.CANCELADA
         atual.cancelada_em = timezone.now()
-        atual.save(update_fields=["status", "cancelada_em"])
+        atual.save(update_fields=["status", "cancelada_em", *Cobranca.CAMPOS_PIX])
+    return aviso
+
+
+def reabrir_cobranca(cobranca: Cobranca) -> None:
+    """Volta uma cobrança cancelada para pendente (cancelaram por engano: a rotina não cria
+    outra para o mesmo mês)."""
+    with transaction.atomic():
+        atual = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
+        if atual.status != Cobranca.Status.CANCELADA:
+            raise BaixaInvalida("Só dá para reabrir uma cobrança cancelada.")
+        if not atual.pix_valido:  # se o Pix não pôde ser cancelado, ele continua valendo
+            atual.limpar_pix()
+        atual.status = Cobranca.Status.PENDENTE
+        atual.cancelada_em = None
+        atual.save(update_fields=["status", "cancelada_em", *Cobranca.CAMPOS_PIX])
+
+
+def editar_cobranca(cobranca: Cobranca, valor_centavos: int, vencimento: date) -> str:
+    """Corrige o valor e o vencimento de uma cobrança pendente. Devolve um aviso, se houver.
+
+    Se o valor muda, o Pix antigo é cancelado (a página de pagamento gera outro). Se ele já
+    tinha sido pago, a cobrança fica paga e nada muda; se o gateway não responder, levanta
+    GatewayErro e nada muda.
+    """
+    aviso = ""
+    with transaction.atomic():
+        atual = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=cobranca.pk)
+        if atual.status != Cobranca.Status.PENDENTE:
+            raise BaixaInvalida("Só dá para editar uma cobrança pendente.")
+        if valor_centavos != atual.valor_centavos:
+            try:
+                if not _cancelar_pix(atual) and atual.pix_valido:
+                    aviso = PIX_AINDA_VALE
+            except PixJaPago as e:
+                return _pagar_com_pix(atual, e.situacao)
+            atual.limpar_pix()
+        if vencimento != atual.vencimento:
+            atual.notificacoes.all().delete()  # os lembretes saem de novo, com a data nova
+        atual.valor_centavos = valor_centavos
+        atual.vencimento = vencimento
+        atual.save(update_fields=["valor_centavos", "vencimento", *Cobranca.CAMPOS_PIX])
     return aviso
 
 

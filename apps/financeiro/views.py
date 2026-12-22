@@ -2,14 +2,25 @@ import logging
 
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
+from .forms import CobrancaForm
 from .gateways.base import GatewayErro, PixNaoConfigurado
 from .models import Cobranca
-from .services import BaixaInvalida, cancelar_cobranca, criar_pix, dar_baixa_manual, desfazer_baixa
+from .services import (
+    BaixaInvalida,
+    cancelar_cobranca,
+    criar_pix,
+    dar_baixa_manual,
+    desfazer_baixa,
+    editar_cobranca,
+    reabrir_cobranca,
+)
 from .whatsapp import por_link_whatsapp
 
 logger = logging.getLogger(__name__)
@@ -33,15 +44,25 @@ def cobrancas_lista(request):
     return render(request, "financeiro/cobrancas.html", {"cobrancas": cobrancas, "status": status})
 
 
-def _linha(request, cobranca, aviso="", escolher_forma=False):
-    """Renderiza a linha de uma cobrança (usada pelas ações via HTMX)."""
+def _linha(request, cobranca, aviso="", passo="", form=None):
+    """Renderiza a linha de uma cobrança (usada pelas ações via HTMX).
+
+    passo: "forma" pergunta como e quando foi recebido (antes da baixa); "editar" abre o
+    formulário de correção. O template só atende em cobrança pendente."""
     por_link_whatsapp(request, [cobranca])
     dados = request.POST if request.method == "POST" else request.GET
     contexto = "aluno" if dados.get("contexto") == "aluno" else ""
     return render(
         request,
         "financeiro/_linha_cobranca.html",
-        {"c": cobranca, "contexto": contexto, "aviso": aviso, "escolher_forma": escolher_forma},
+        {
+            "c": cobranca,
+            "contexto": contexto,
+            "aviso": aviso,
+            "passo": passo,
+            "form": form,
+            "hoje": timezone.localdate(),
+        },
     )
 
 
@@ -54,10 +75,11 @@ def _cobranca_da_org(request, pk):
 @require_GET
 @requer_organizacao
 def cobranca_linha(request, pk):
-    """A linha de novo; com ?escolher=forma, pergunta como foi recebido (passo antes da baixa)."""
+    """A linha de novo, com o passo pedido em ?escolher= (veja _linha)."""
     cobranca = _cobranca_da_org(request, pk)
-    # O template só pergunta em cobrança pendente
-    return _linha(request, cobranca, escolher_forma=request.GET.get("escolher") == "forma")
+    passo = request.GET.get("escolher", "")
+    form = CobrancaForm(cobranca=cobranca) if passo == "editar" else None
+    return _linha(request, cobranca, passo=passo, form=form)
 
 
 def _acao_na_linha(request, pk, acao, *args):
@@ -78,7 +100,14 @@ def cobranca_baixa(request, pk):
     forma = request.POST.get("forma", Cobranca.FormaPagamento.DINHEIRO)
     if forma not in Cobranca.FormaPagamento.values:
         return HttpResponseBadRequest("Forma de pagamento inválida.")
-    return _acao_na_linha(request, pk, dar_baixa_manual, forma)
+    try:
+        recebido_em = parse_date(request.POST.get("recebido_em", ""))
+        invalida = recebido_em is None and bool(request.POST.get("recebido_em"))
+    except ValueError:  # formato certo, dia que não existe (30/02)
+        invalida = True
+    if invalida:
+        return _linha(request, _cobranca_da_org(request, pk), "Confira a data do pagamento.", passo="forma")
+    return _acao_na_linha(request, pk, dar_baixa_manual, forma, recebido_em)
 
 
 @require_POST
@@ -91,6 +120,22 @@ def cobranca_desfazer_baixa(request, pk):
 @requer_organizacao
 def cobranca_cancelar(request, pk):
     return _acao_na_linha(request, pk, cancelar_cobranca)
+
+
+@require_POST
+@requer_organizacao
+def cobranca_reabrir(request, pk):
+    return _acao_na_linha(request, pk, reabrir_cobranca)
+
+
+@require_POST
+@requer_organizacao
+def cobranca_editar(request, pk):
+    cobranca = _cobranca_da_org(request, pk)
+    form = CobrancaForm(request.POST, cobranca=cobranca)
+    if not form.is_valid():
+        return _linha(request, cobranca, passo="editar", form=form)
+    return _acao_na_linha(request, pk, editar_cobranca, form.valor_centavos, form.cleaned_data["vencimento"])
 
 
 def pagar(request, token):

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-lg bg-white p-6 rounded-xl shadow-sm">
+  <h1 class="text-xl font-semibold mb-3">Encerrar a conta</h1>
+  <p class="text-sm text-gray-700 mb-3">Isto apaga <strong>{{ request.organizacao.nome }}</strong> e tudo o que está nele: {{ alunos }} aluno{{ alunos|pluralize }}, {{ cobrancas }} cobrança{{ cobrancas|pluralize }}, planos, matrículas e o seu acesso. <strong>Não dá para desfazer.</strong></p>
+  <p class="text-sm bg-amber-50 text-amber-900 rounded-lg px-3 py-2 mb-4">Antes, <a class="underline" href="{% url 'dados_baixar' %}">baixe uma cópia dos seus dados</a>.{% if tem_mercadopago %} Os Pix já enviados continuam valendo até vencer, e o dinheiro cai na sua conta do Mercado Pago, mas ninguém mais dá baixa deles aqui.{% endif %}</p>
+  <form method="post">{% csrf_token %}
+    <div>
+      <label for="id_senha">Sua senha, para confirmar</label>
+      {% if erro %}<ul class="errorlist" id="id_senha_error"><li>{{ erro }}</li></ul>{% endif %}
+      <input type="password" name="senha" id="id_senha" autocomplete="current-password" required{% if erro %} aria-invalid="true" aria-describedby="id_senha_error" autofocus{% endif %}>
+    </div>
+    <div class="flex flex-wrap gap-3 items-center">
+      <button class="bg-red-700 hover:bg-red-800 text-white rounded-lg px-4 py-2">Apagar tudo e encerrar</button>
+      <a href="{% url 'configuracoes' %}" class="acao-discreta">Voltar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -18,6 +18,7 @@ from . import services
 from .gateways import mercadopago as mp
 from .gateways.base import GatewayErro
 from .models import ContaMercadoPago, EventoWebhook
+from .views_dados import eh_dono
 
 logger = logging.getLogger(__name__)
 SESSAO_STATE = "mp_oauth_state"
@@ -49,6 +50,7 @@ def configuracoes(request):
             "mp_configurado": mp.configurado(),
             "email_do_dono": org.email_do_dono,
             "alunos_sem_email": sem_email,
+            "eh_dono": eh_dono(request),
         },
     )
 

@@ -107,7 +107,7 @@ form label > input[type=checkbox] {
     @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-red-700 hover:bg-red-50;
   }
   .acao-discreta {
-    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-gray-500 hover:bg-gray-100;
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700;
   }
 }
 

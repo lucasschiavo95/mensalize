@@ -46,9 +46,17 @@
         <button class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm font-medium">Conectar com Mercado Pago</button>
       </form>
     {% else %}
-      <p class="text-sm text-gray-600 mt-4">O recebimento por Pix ainda não está disponível. Enquanto isso, mande o link da cobrança pelo WhatsApp e dê baixa quando receber.</p>
+      <p class="text-sm text-gray-600 mt-4">O recebimento por Pix ainda não está disponível. Enquanto isso, mande a cobrança pelo WhatsApp e dê baixa quando receber.</p>
       {% if user.is_staff %}<p class="text-xs text-amber-700 mt-2">Para a equipe: defina MERCADOPAGO_CLIENT_ID e MERCADOPAGO_CLIENT_SECRET no servidor (docs/mercadopago.md).</p>{% endif %}
     {% endif %}
   {% endif %}
 </section>
+{% if eh_dono %}
+<section class="bg-white rounded-xl shadow-sm p-5 max-w-xl mt-6">
+  <h2 class="font-semibold">Seus dados</h2>
+  <p class="text-sm text-gray-600 mt-2">Baixe alunos, planos, matrículas e cobranças em planilhas, que abrem no Excel ou no Google Planilhas. O arquivo tem dados pessoais: guarde com cuidado.</p>
+  <a href="{% url 'dados_baixar' %}" class="acao mt-3" download>Baixar meus dados</a>
+  <div class="mt-5 border-t border-gray-200 pt-3"><a href="{% url 'conta_encerrar' %}" class="acao-perigo -ml-3">Encerrar a conta</a></div>
+</section>
+{% endif %}
 {% endblock %}

@@ -44,7 +44,7 @@ class PaginasLegaisTest(TestCase):
                 self.assertEqual(resp.status_code, 200)
                 self.assertContains(resp, "Fulano de Tal, CPF 000.000.000-00")
                 self.assertContains(resp, 'href="mailto:contato@exemplo.com"')
-                self.assertContains(resp, "16 de dezembro de 2026")
+                self.assertContains(resp, "22 de dezembro de 2026")
 
     def test_rodape_em_todas_as_paginas(self):
         resp = self.client.get(reverse("login"))

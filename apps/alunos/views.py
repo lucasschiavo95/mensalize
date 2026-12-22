@@ -6,6 +6,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.financeiro.dados import PixPagoAgora, excluir_aluno
+from apps.financeiro.gateways.base import GatewayErro
 from apps.financeiro.models import Cobranca
 from apps.financeiro.services import gerar_cobrancas, primeiro_vencimento, quando_gera
 from apps.financeiro.templatetags.dinheiro import reais
@@ -122,6 +124,26 @@ def aluno_detalhe(request, pk):
             "resumo": resumo,
         },
     )
+
+
+@requer_organizacao
+def aluno_excluir(request, pk):
+    """Mostra o que vai sumir e só apaga depois da confirmação."""
+    aluno = get_object_or_404(Aluno.objects.da(request.organizacao), pk=pk)
+    if request.method == "POST":
+        try:
+            excluir_aluno(aluno)
+        except (GatewayErro, PixPagoAgora) as e:
+            messages.error(request, str(e))
+            return redirect("aluno_detalhe", pk=pk)
+        messages.success(request, f"{aluno.nome} foi excluído do sistema, com o histórico de cobranças.")
+        return redirect("alunos_lista")
+    resumo = Cobranca.objects.filter(matricula__aluno=aluno).aggregate(
+        cobrancas=Count("pk"),
+        em_aberto=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE), default=0),
+        pago=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PAGA), default=0),
+    )
+    return render(request, "alunos/excluir.html", {"aluno": aluno, "matriculas": aluno.matriculas.count(), **resumo})
 
 
 def _avisar_primeira_cobranca(request, matricula, abertura="Matrícula criada."):

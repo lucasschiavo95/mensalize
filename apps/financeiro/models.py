@@ -93,6 +93,11 @@ class Cobranca(DaOrganizacao):
         if self.gateway_id:
             self.pix_descartados += 1
         self.gateway_id = ""
+        self.apagar_codigo_pix()
+
+    def apagar_codigo_pix(self):
+        """O código não vale mais, mas o gateway_id fica: se o Pix for pago mesmo assim, o
+        webhook ainda acha a cobrança."""
         self.pix_copia_cola = ""
         self.pix_qr_code_base64 = ""
         self.pix_expira_em = None
