@@ -1,0 +1,16 @@
+{% load dinheiro %}{% autoescape off %}Olá!
+
+A mensalidade de {{ c.matricula.aluno }} de {{ c.competencia|date:"m/Y" }} ({{ c.valor_centavos|reais }}) foi paga duas vezes:
+
+- baixa manual ({{ c.get_forma_pagamento_display|lower }}) em {{ c.pago_em|date:"d/m/Y" }}
+- Pix pelo Mercado Pago em {{ c.pago_em_dobro_em|date:"d/m/Y" }}
+
+O que fazer:
+
+- Para devolver o Pix, faça a devolução no aplicativo do Mercado Pago. O Mensalize percebe sozinho.
+- Para devolver o outro valor, devolva por fora e, em Cobranças, toque em "Ficar com o Pix".
+
+Se a baixa manual foi um engano e o valor só entrou uma vez, toque em "Ficar com o Pix".
+
+Mensalize
+{% endautoescape %}

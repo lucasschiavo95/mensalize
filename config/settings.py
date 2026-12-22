@@ -73,6 +73,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     # Serve os arquivos estáticos (CSS, JS) também em produção, sem Nginx
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "apps.organizacoes.middleware.CaractereNuloMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -109,6 +110,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Vazio = SQLite (bom para desenvolver). Em produção, PostgreSQL.
 DATABASES = {"default": env.db_url_config(env("DATABASE_URL", default="") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
+if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
+    # Sem isso, duas gravações ao mesmo tempo dão "database is locked" na hora, em vez
+    # de uma esperar a outra. O PostgreSQL não precisa.
+    DATABASES["default"].setdefault("OPTIONS", {}).update({"transaction_mode": "IMMEDIATE", "timeout": 20})
 
 # Cache: guarda as tentativas de login e de recuperar senha. Fica numa tabela
 # do próprio banco (criada sozinha pelo migrate), assim o limite vale para
@@ -237,7 +242,8 @@ LOGGING = {
         "django": {"handlers": ["console", "aviso_email"], "level": LOG_LEVEL, "propagate": False},
         # Robôs varrem a internet com domínios inventados no cabeçalho Host. O Django
         # já responde 400; avisar por e-mail a cada um só enche a caixa de alarme falso.
-        "django.security.DisallowedHost": {"handlers": ["console"], "propagate": False},
+        # O mesmo para os outros pedidos malformados que ele barra (django.security.*).
+        "django.security": {"handlers": ["console"], "propagate": False},
     },
 }
 

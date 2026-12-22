@@ -9,6 +9,7 @@ from .tests import criar_org
 
 ETAPAS = [
     "apps.financeiro.services.gerar_cobrancas",
+    "apps.financeiro.services.cancelar_pix_de_baixas",
     "apps.financeiro.services.gerar_pix_pendentes",
     "apps.financeiro.lembretes.enviar_lembretes",
     "apps.financeiro.services.reprocessar_webhooks_pendentes",
@@ -26,15 +27,17 @@ class RotinaTest(TestCase):
         chamadas = []
         with (
             patch(ETAPAS[0], side_effect=lambda: chamadas.append("cobrancas") or 3),
-            patch(ETAPAS[1], side_effect=lambda: chamadas.append("pix") or 2),
-            patch(ETAPAS[2], side_effect=lambda: chamadas.append("lembretes") or 5),
-            patch(ETAPAS[3], side_effect=lambda: chamadas.append("webhooks") or 1),
-            patch(ETAPAS[4], side_effect=lambda: chamadas.append("tokens") or 0),
+            patch(ETAPAS[1], side_effect=lambda: chamadas.append("baixas") or 4),
+            patch(ETAPAS[2], side_effect=lambda: chamadas.append("pix") or 2),
+            patch(ETAPAS[3], side_effect=lambda: chamadas.append("lembretes") or 5),
+            patch(ETAPAS[4], side_effect=lambda: chamadas.append("webhooks") or 1),
+            patch(ETAPAS[5], side_effect=lambda: chamadas.append("tokens") or 0),
         ):
             saida = self.rodar()
-        self.assertEqual(chamadas, ["cobrancas", "pix", "lembretes", "webhooks", "tokens"])
+        self.assertEqual(chamadas, ["cobrancas", "baixas", "pix", "lembretes", "webhooks", "tokens"])
         for trecho in (
             "3 cobrança(s) criada(s)",
+            "4 Pix cancelado(s) de cobranças com baixa manual",
             "2 Pix gerado(s)",
             "5 lembrete(s) enviado(s)",
             "1 webhook(s) reprocessado(s)",
@@ -47,9 +50,10 @@ class RotinaTest(TestCase):
         with (
             patch(ETAPAS[0], side_effect=RuntimeError("banco caiu")),
             patch(ETAPAS[1], return_value=0),
-            patch(ETAPAS[2], return_value=4) as lembretes,
-            patch(ETAPAS[3], return_value=0),
-            patch(ETAPAS[4], return_value=0) as tokens,
+            patch(ETAPAS[2], return_value=0),
+            patch(ETAPAS[3], return_value=4) as lembretes,
+            patch(ETAPAS[4], return_value=0),
+            patch(ETAPAS[5], return_value=0) as tokens,
             self.assertRaisesMessage(CommandError, "gerar_cobrancas"),
         ):
             self.rodar()

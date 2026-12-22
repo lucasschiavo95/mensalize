@@ -14,6 +14,7 @@ No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo
     <span class="block sm:hidden text-xs text-gray-500 mt-0.5">Vence {{ c.vencimento|date:"d/m" }}</span>
     <span class="block sm:hidden text-xs">{% include "financeiro/_status_cobranca.html" %}</span>
     {% with ultimo=c.ultimo_lembrete_em %}{% if ultimo %}<span class="block text-xs text-gray-500 mt-0.5">Lembrete enviado {{ ultimo|date:"d/m" }}</span>{% endif %}{% endwith %}
+    {% if c.pago_em_dobro_em %}<span class="block text-xs text-red-700 mt-1">Paga duas vezes: também por Pix em {{ c.pago_em_dobro_em|date:"d/m" }}. Devolva um dos valores.</span>{% endif %}
     {% if erro %}<span class="block text-xs text-red-700 mt-1">{{ erro }}</span>{% endif %}
   </td>
   <td class="p-3 hidden sm:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
@@ -40,7 +41,9 @@ No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo
               hx-confirm="Cancelar a cobrança de {{ c.valor_centavos|reais }} ({{ c.competencia|date:'m/Y' }})? O Pix dela deixa de funcionar.">Cancelar</button>
     {% elif c.status == "paga" and c.baixa_manual %}
       <button class="acao" hx-post="{% url 'cobranca_desfazer_baixa' c.pk %}" hx-vals='{"contexto": "{{ contexto }}"}'
-              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" hx-confirm="Desfazer a baixa? A cobrança volta para pendente.">Desfazer baixa</button>
+              hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML"{% if c.pago_em_dobro_em %}
+              hx-confirm="Ficar só com o Pix? A baixa manual é desfeita e a cobrança continua paga, por Pix.">Ficar com o Pix{% else %}
+              hx-confirm="Desfazer a baixa? A cobrança volta para pendente.">Desfazer baixa{% endif %}</button>
     {% endif %}
     </div>
     {% endif %}

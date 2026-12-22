@@ -37,12 +37,17 @@ class Cobranca(DaOrganizacao):
     pix_copia_cola = models.TextField(blank=True)
     pix_qr_code_base64 = models.TextField(blank=True)
     pix_expira_em = models.DateTimeField(null=True, blank=True)
+    # Quantos Pix desta cobrança já foram descartados. Entra na chave de idempotência:
+    # sem isso, o Mercado Pago devolveria o Pix cancelado no lugar de criar outro
+    pix_descartados = models.PositiveSmallIntegerField(default=0)
 
     token_publico = models.CharField(max_length=32, unique=True, default=gerar_token)
     pago_em = models.DateTimeField(null=True, blank=True)
     forma_pagamento = models.CharField(max_length=20, choices=FormaPagamento.choices, blank=True)
     # True quando alguém deu baixa pela tela; só essa baixa pode ser desfeita
     baixa_manual = models.BooleanField(default=False)
+    # O Pix caiu numa cobrança que já tinha baixa manual: alguém precisa devolver um dos valores
+    pago_em_dobro_em = models.DateTimeField(null=True, blank=True)
     cancelada_em = models.DateTimeField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
@@ -75,7 +80,12 @@ class Cobranca(DaOrganizacao):
         datas = [n.enviado_em for n in self.notificacoes.all() if n.enviado_em]
         return max(datas) if datas else None
 
+    CAMPOS_PIX = ["gateway_id", "pix_copia_cola", "pix_qr_code_base64", "pix_expira_em", "pix_descartados"]
+
     def limpar_pix(self):
+        """Esquece o Pix atual (sem salvar). O próximo será outro pagamento."""
+        if self.gateway_id:
+            self.pix_descartados += 1
         self.gateway_id = ""
         self.pix_copia_cola = ""
         self.pix_qr_code_base64 = ""

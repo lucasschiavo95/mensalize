@@ -73,12 +73,14 @@ def cobranca_baixa(request, pk):
     forma = request.POST.get("forma", Cobranca.FormaPagamento.DINHEIRO)
     if forma not in Cobranca.FormaPagamento.values:
         return HttpResponseBadRequest("Forma de pagamento inválida.")
+    aviso = ""
     try:
-        dar_baixa_manual(cobranca, forma)
-    except BaixaInvalida:
+        aviso = dar_baixa_manual(cobranca, forma)
+    except BaixaInvalida as e:
         # Já paga ou cancelada (ex.: outra aba, ou o Pix caiu antes): mostra a situação atual
-        cobranca.refresh_from_db()
-    return _linha(request, cobranca)
+        aviso = str(e)
+    cobranca.refresh_from_db()
+    return _linha(request, cobranca, aviso)
 
 
 @require_POST

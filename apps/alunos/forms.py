@@ -4,6 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from . import importacao, telefone
+from .campos import CampoReais
 from .models import Aluno, Matricula, Plano
 
 
@@ -103,7 +104,7 @@ class ImportarForm(forms.Form):
 
 
 class PlanoForm(forms.ModelForm):
-    valor = forms.DecimalField(label="Valor mensal (R$)", max_digits=10, decimal_places=2, min_value=0)
+    valor = CampoReais(label="Valor mensal (R$)")
 
     class Meta:
         model = Plano
@@ -124,9 +125,7 @@ class PlanoForm(forms.ModelForm):
 class DescontoEmReaisMixin(forms.ModelForm):
     """Desconto digitado em reais; guardado em centavos (como todo dinheiro do sistema)."""
 
-    desconto = forms.DecimalField(
-        label="Desconto mensal (R$)", max_digits=10, decimal_places=2, min_value=0, required=False, initial=0
-    )
+    desconto = CampoReais(label="Desconto mensal (R$)", required=False, initial=0)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -141,6 +140,16 @@ class DescontoEmReaisMixin(forms.ModelForm):
             self.add_error("desconto", "O desconto não pode ser maior que o valor do plano.")
         self.instance.desconto_centavos = desconto
         return dados
+
+
+# Ano digitado errado (0026, 9999...) não pode virar matrícula nem quebrar o cálculo das cobranças
+ANO_MINIMO, ANO_MAXIMO = 2000, 2100
+
+
+def conferir_data(data):
+    if data and not ANO_MINIMO <= data.year <= ANO_MAXIMO:
+        raise forms.ValidationError(f"Confira o ano: use uma data entre {ANO_MINIMO} e {ANO_MAXIMO}.")
+    return data
 
 
 LABELS_MATRICULA = {"dia_vencimento": "Dia do vencimento", "inicio": "Início"}
@@ -159,6 +168,9 @@ class MatriculaForm(DescontoEmReaisMixin):
         # Só deixa escolher planos da própria organização
         self.fields["plano"].queryset = Plano.objects.da(organizacao).filter(ativo=True)
         self.fields["inicio"].initial = timezone.localdate  # o mais comum: começa hoje
+
+    def clean_inicio(self):
+        return conferir_data(self.cleaned_data["inicio"])
 
 
 class MatriculaEditarForm(DescontoEmReaisMixin):
@@ -180,7 +192,7 @@ class MatriculaEditarForm(DescontoEmReaisMixin):
         self.fields["plano"].queryset = planos.distinct()
 
     def clean_fim(self):
-        fim = self.cleaned_data.get("fim")
+        fim = conferir_data(self.cleaned_data.get("fim"))
         if fim and fim < self.instance.inicio:
             raise forms.ValidationError("O fim não pode ser antes do início da matrícula.")
         return fim

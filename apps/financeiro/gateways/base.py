@@ -17,6 +17,14 @@ class PixNaoConfigurado(GatewayErro):
     """O negócio ainda não conectou um gateway: não há Pix para gerar."""
 
 
+class PixJaPago(GatewayErro):
+    """Tentou cancelar um Pix que já foi pago. Leva a situação consultada no gateway."""
+
+    def __init__(self, mensagem, situacao):
+        super().__init__(mensagem)
+        self.situacao = situacao
+
+
 @dataclass
 class PixGerado:
     gateway_id: str

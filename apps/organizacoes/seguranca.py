@@ -17,7 +17,7 @@ def nome_de_login(digitado: str) -> str:
     """O nome de usuário de quem digitou o e-mail. Contas antigas (e a demonstração)
     continuam entrando pelo nome de usuário: o que não tem @, ou não é e-mail de
     exatamente uma conta, segue como foi digitado."""
-    digitado = (digitado or "").strip()
+    digitado = (digitado or "").replace("\x00", "").strip()
     if "@" in digitado:
         contas = get_user_model().objects.filter(email__iexact=digitado)
         nomes = list(contas.values_list("username", flat=True)[:2])

@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 # lembretes, para os alunos já receberem o lembrete da cobrança nova.
 ETAPAS = [
     (services, "gerar_cobrancas", "cobrança(s) criada(s)"),
+    (services, "cancelar_pix_de_baixas", "Pix cancelado(s) de cobranças com baixa manual"),
     (services, "gerar_pix_pendentes", "Pix gerado(s)"),
     (lembretes, "enviar_lembretes", "lembrete(s) enviado(s)"),
     (services, "reprocessar_webhooks_pendentes", "webhook(s) reprocessado(s)"),

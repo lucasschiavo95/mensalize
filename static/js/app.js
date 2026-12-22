@@ -13,7 +13,10 @@ document.addEventListener("htmx:afterSettle", (evento) => {
 // Formulário com data-confirmar: pergunta antes de enviar (ex.: "Desfazer importação").
 // Envio duplo: o segundo clique em "Importar" ou "Salvar", antes de a página trocar,
 // é ignorado. O botão não é desativado, porque um botão desativado não vai no envio
-// (e o servidor precisa saber qual foi clicado: name="acao").
+// (e o servidor precisa saber qual foi clicado: name="acao"); só fica esmaecido
+// (veja form[data-enviando] em assets/tailwind.css).
+const ESPERA_ENVIO = 10000; // ms
+let prazoEnvio;
 document.addEventListener("submit", (evento) => {
   const form = evento.target;
   if (evento.defaultPrevented) return; // o htmx já cuida deste
@@ -26,10 +29,21 @@ document.addEventListener("submit", (evento) => {
     return;
   }
   form.dataset.enviando = "1";
+  clearTimeout(prazoEnvio);
+  prazoEnvio = setTimeout(liberarFormularios, ESPERA_ENVIO); // rede ruim: dá para tentar de novo sem recarregar
 });
 
-// Voltar para a página pelo botão do navegador a traz da memória, ainda marcada como
-// "enviando": libera de novo.
-window.addEventListener("pageshow", () => {
+function liberarFormularios() {
   document.querySelectorAll("form[data-enviando]").forEach((form) => delete form.dataset.enviando);
+}
+
+// Interromper o carregamento (botão X do navegador ou Esc) libera na hora. O
+// navigateerror não existe em todo navegador; onde falta, valem o Esc e o prazo acima.
+if (window.navigation) navigation.addEventListener("navigateerror", liberarFormularios);
+document.addEventListener("keydown", (evento) => {
+  if (evento.key === "Escape") liberarFormularios();
 });
+
+// Voltar para a página pelo botão do navegador pode trazê-la da memória, ainda marcada como
+// "enviando": libera de novo.
+window.addEventListener("pageshow", liberarFormularios);

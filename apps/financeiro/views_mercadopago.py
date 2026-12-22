@@ -126,10 +126,14 @@ def webhook_mercadopago(request):
     """Recebe notificações do Mercado Pago: valida, grava e processa na hora."""
     try:
         payload = json.loads(request.body or b"{}")
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):  # não é JSON, não é UTF-8, ou aninhado sem fim
         return HttpResponseBadRequest("JSON inválido")
+    # O endereço é público: qualquer um manda qualquer coisa, e isso não pode virar erro 500
+    dados = payload.get("data") or {} if isinstance(payload, dict) else None
+    if not isinstance(dados, dict):
+        return HttpResponseBadRequest("formato inesperado")
 
-    data_id = request.GET.get("data.id") or str((payload.get("data") or {}).get("id", ""))
+    data_id = request.GET.get("data.id") or str(dados.get("id", ""))
     segredo = settings.MERCADOPAGO_WEBHOOK_SECRET
     if segredo:
         if not mp.assinatura_valida(
@@ -137,7 +141,9 @@ def webhook_mercadopago(request):
         ):
             return HttpResponse("assinatura inválida", status=401)
     elif not settings.DEBUG:
-        logger.error("Webhook do Mercado Pago recusado: MERCADOPAGO_WEBHOOK_SECRET não configurado.")
+        # Só é problema para quem usa o Mercado Pago; sem ele, é visita de robô
+        nivel = logging.ERROR if settings.MERCADOPAGO_CLIENT_ID else logging.INFO
+        logger.log(nivel, "Webhook do Mercado Pago recusado: MERCADOPAGO_WEBHOOK_SECRET não configurado.")
         return HttpResponse("webhook não configurado", status=503)
 
     tipo = payload.get("type") or request.GET.get("type")

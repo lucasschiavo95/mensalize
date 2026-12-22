@@ -17,6 +17,7 @@ from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
 from . import importacao
+from .busca import normalizar
 from .forms import AlunoForm, ImportarForm, MatriculaEditarForm, MatriculaForm, PlanoForm, PrimeiraMatriculaForm
 from .models import Aluno, Matricula, Plano
 
@@ -41,7 +42,7 @@ def alunos_lista(request):
     )
     busca = request.GET.get("q", "").strip()
     if busca:
-        alunos = alunos.filter(nome__icontains=busca)
+        alunos = alunos.filter(nome_busca__contains=normalizar(busca))
     template = "alunos/_tabela.html" if request.htmx else "alunos/lista.html"
     importacao_recente = _ultima_importacao(request)
     if importacao_recente:

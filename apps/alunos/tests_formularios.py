@@ -46,7 +46,7 @@ class FormularioMatriculaTest(TestCase):
 
     def test_editar_mostra_e_salva_em_reais(self):
         url = reverse("matricula_editar", args=[self.m.pk])
-        self.assertContains(self.client.get(url), 'value="10.00"')
+        self.assertContains(self.client.get(url), 'value="10,00"')
         dados = {"plano": self.m.plano_id, "dia_vencimento": 10, "desconto": "0", "fim": ""}
         self.assertEqual(self.client.post(url, dados).status_code, 302)
         self.m.refresh_from_db()

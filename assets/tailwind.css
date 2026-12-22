@@ -55,6 +55,11 @@ form label {
   color: #b91c1c;
   font-size: 0.8rem;
 }
+/* Formulário a caminho do servidor (static/js/app.js): mostra que o clique valeu */
+form[data-enviando] button {
+  opacity: 0.6;
+  cursor: progress;
+}
 /* Texto de ajuda dos campos (ex.: regras de senha): pequeno e discreto */
 form .helptext {
   font-size: 0.75rem;

@@ -4,9 +4,13 @@ from django.utils import timezone
 
 from apps.organizacoes.models import DaOrganizacao
 
+from .busca import normalizar
+
 
 class Aluno(DaOrganizacao):
     nome = models.CharField(max_length=150)
+    # Cópia do nome sem acento e em minúsculas, para a busca. Preenchida sozinha no save
+    nome_busca = models.TextField(editable=False, default="")
     telefone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
     responsavel_nome = models.CharField("responsável financeiro", max_length=150, blank=True)
@@ -21,6 +25,12 @@ class Aluno(DaOrganizacao):
 
     def __str__(self):
         return self.nome
+
+    def save(self, *args, **kwargs):
+        self.nome_busca = normalizar(self.nome)
+        if kwargs.get("update_fields") is not None and "nome" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "nome_busca"}
+        super().save(*args, **kwargs)
 
     @property
     def telefone_cobranca(self):

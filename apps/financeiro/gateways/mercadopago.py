@@ -21,7 +21,7 @@ from django.conf import settings
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from .base import GatewayErro, PixGerado, SituacaoPagamento
+from .base import GatewayErro, PixGerado, PixJaPago, SituacaoPagamento
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ API = "https://api.mercadopago.com"
 URL_AUTORIZACAO = "https://auth.mercadopago.com.br/authorization"
 TIMEOUT = 15  # segundos
 
-# Quantos dias depois do vencimento o QR Code Pix continua válido
+# Quantos dias depois do vencimento (ou de hoje, se já venceu) o QR Code Pix continua válido
 DIAS_VALIDADE_APOS_VENCIMENTO = 10
 # O Mercado Pago limita a validade do Pix; ficamos abaixo de 30 dias
 VALIDADE_MAXIMA = timedelta(days=29)
@@ -120,6 +120,8 @@ class MercadoPagoGateway:
 
         # Mesma chave = mesmo pagamento: protege contra cobrança duplicada em retentativas
         chave = f"mensalize-{cobranca.pk}-{expira_em:%Y%m%d}"
+        if cobranca.pix_descartados:  # o anterior foi cancelado: este precisa ser um pagamento novo
+            chave += f"-{cobranca.pix_descartados}"
         try:
             resp = requests.post(
                 f"{API}/v1/payments",
@@ -182,7 +184,7 @@ class MercadoPagoGateway:
         if situacao.cancelado:
             return
         if situacao.aprovado:
-            raise GatewayErro("Este Pix já foi pago no Mercado Pago; não dá para cancelar a cobrança.")
+            raise PixJaPago("Este Pix já foi pago no Mercado Pago; não dá para cancelar a cobrança.", situacao)
         logger.warning(
             "Mercado Pago PUT /v1/payments/%s respondeu %s: %s", gateway_id, resp.status_code, resp.text[:500]
         )
@@ -190,9 +192,9 @@ class MercadoPagoGateway:
 
     @staticmethod
     def _calcular_expiracao(cobranca) -> datetime:
-        fim_do_dia = datetime.combine(
-            cobranca.vencimento + timedelta(days=DIAS_VALIDADE_APOS_VENCIMENTO), time(23, 59, 59)
-        )
+        # Muito atrasada: conta a partir de hoje, senão o Pix já nasceria vencido
+        base = max(cobranca.vencimento, timezone.localdate())
+        fim_do_dia = datetime.combine(base + timedelta(days=DIAS_VALIDADE_APOS_VENCIMENTO), time(23, 59, 59))
         expira = timezone.make_aware(fim_do_dia)
         return min(expira, timezone.localtime() + VALIDADE_MAXIMA).replace(microsecond=0)
 
@@ -218,5 +220,5 @@ def assinatura_valida(x_signature: str, x_request_id: str, data_id: str, segredo
     if x_request_id:
         manifest += f"request-id:{x_request_id};"
     manifest += f"ts:{ts};"
-    esperado = hmac.new(segredo.encode(), manifest.encode(), hashlib.sha256).hexdigest()
-    return hmac.compare_digest(esperado, v1)
+    esperado = hmac.new(segredo.encode(), manifest.encode(errors="replace"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado.encode(), v1.encode())  # em bytes: v1 pode vir com qualquer coisa

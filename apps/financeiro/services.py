@@ -1,14 +1,16 @@
 import logging
 from datetime import date, timedelta
+from functools import partial
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from apps.alunos.models import Matricula
 
-from .gateways.base import GatewayErro, PixNaoConfigurado
+from . import avisos
+from .gateways.base import GatewayErro, PixJaPago, PixNaoConfigurado
 from .gateways.mercadopago import MercadoPagoGateway, renovar_token
 from .models import Cobranca, ContaMercadoPago, EventoWebhook
 
@@ -107,38 +109,107 @@ class BaixaInvalida(Exception):
     pass
 
 
-def dar_baixa_manual(cobranca: Cobranca, forma: str) -> None:
-    """Marca como paga uma cobrança PENDENTE. Recusa cobrança paga/cancelada e forma inválida."""
+def dar_baixa_manual(cobranca: Cobranca, forma: str) -> str:
+    """Marca como paga uma cobrança PENDENTE. Recusa cobrança paga/cancelada e forma inválida.
+
+    Se ela tiver Pix no gateway, cancela, para ninguém pagar de novo. Devolve um
+    aviso para quem deu a baixa, se houver:
+
+    - o Pix já tinha sido pago: a cobrança fica paga por Pix, não pela forma escolhida;
+    - o gateway não respondeu: a baixa vale, e a rotina tenta cancelar o Pix depois.
+    """
     if forma not in FORMAS_BAIXA_MANUAL:
         raise BaixaInvalida(f"Forma de pagamento inválida: {forma!r}.")
+    aviso = ""
     with transaction.atomic():
-        atual = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
+        atual = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=cobranca.pk)
         if atual.status != Cobranca.Status.PENDENTE:
             raise BaixaInvalida(
                 f"A cobrança está {atual.get_status_display().lower()}; só dá para dar baixa em pendente."
             )
-        _marcar_paga(cobranca, forma)
+        tinha_pix = atual.pix_valido
+        try:
+            cancelado = _cancelar_pix(atual)
+        except PixJaPago as e:
+            problema = _aplicar_situacao(atual, e.situacao)
+            if problema:
+                raise BaixaInvalida(problema) from e
+            return "O Pix desta cobrança já tinha sido pago: ela foi marcada como paga por Pix."
+        except GatewayErro as e:
+            logger.warning("Pix da cobrança %s não cancelado na baixa manual: %s", atual.pk, e)
+            cancelado = False
+        if tinha_pix and not cancelado:
+            aviso = "Baixa feita, mas o Pix ainda pode ser pago. Avise quem paga para não usar o código."
+        atual.status = Cobranca.Status.PAGA
+        atual.forma_pagamento = forma
+        atual.pago_em = timezone.now()
+        atual.baixa_manual = True
+        atual.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual", *Cobranca.CAMPOS_PIX])
+    return aviso
 
 
-def _marcar_paga(cobranca: Cobranca, forma: str) -> None:
-    cobranca.status = Cobranca.Status.PAGA
-    cobranca.forma_pagamento = forma
-    cobranca.pago_em = timezone.now()
-    cobranca.baixa_manual = True
-    cobranca.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual"])
+def _cancelar_pix(cobranca: Cobranca) -> bool:
+    """Cancela no gateway o Pix da cobrança, se houver, e o esquece (sem salvar).
+
+    False se não dá para cancelar porque o gateway foi desconectado. Levanta
+    PixJaPago ou GatewayErro."""
+    if not cobranca.gateway_id:
+        return True
+    gateway = gateway_da_organizacao(cobranca.organizacao)
+    if gateway is None:
+        return False
+    gateway.cancelar(cobranca.gateway_id)
+    cobranca.limpar_pix()
+    return True
+
+
+def cancelar_pix_de_baixas() -> int:
+    """Tenta de novo cancelar o Pix das cobranças com baixa manual (o gateway falhou na hora)."""
+    pendentes = (
+        Cobranca.objects.filter(
+            status=Cobranca.Status.PAGA,
+            baixa_manual=True,
+            pago_em_dobro_em__isnull=True,
+            organizacao__conta_mercadopago__isnull=False,
+        )
+        .exclude(gateway_id="")
+        .filter(Q(pix_expira_em__isnull=True) | Q(pix_expira_em__gt=timezone.now()))
+    )
+    cancelados = 0
+    for pk in list(pendentes.values_list("pk", flat=True)):
+        with transaction.atomic():
+            cobranca = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=pk)
+            if cobranca.status != Cobranca.Status.PAGA or not cobranca.baixa_manual:
+                continue  # desfizeram a baixa agora há pouco: o Pix volta a valer
+            try:
+                if _cancelar_pix(cobranca):
+                    cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
+                    cancelados += 1
+            except PixJaPago as e:
+                _aplicar_situacao(cobranca, e.situacao)
+            except GatewayErro as e:
+                logger.warning("Pix da cobrança %s ainda não cancelado: %s", pk, e)
+    return cancelados
 
 
 def desfazer_baixa(cobranca: Cobranca) -> None:
-    """Volta para pendente uma cobrança paga por baixa manual (ex.: baixa no aluno errado)."""
+    """Desfaz uma baixa manual (ex.: baixa no aluno errado): a cobrança volta para pendente.
+
+    Se o Pix também foi pago, ela continua paga, só que pelo Pix."""
     with transaction.atomic():
         atual = Cobranca.objects.select_for_update().get(pk=cobranca.pk)
         if atual.status != Cobranca.Status.PAGA or not atual.baixa_manual:
             raise BaixaInvalida("Só dá para desfazer uma baixa feita manualmente.")
-        atual.status = Cobranca.Status.PENDENTE
-        atual.pago_em = None
-        atual.forma_pagamento = ""
+        if atual.pago_em_dobro_em:
+            atual.pago_em = atual.pago_em_dobro_em
+            atual.forma_pagamento = Cobranca.FormaPagamento.PIX
+            atual.pago_em_dobro_em = None
+        else:
+            atual.status = Cobranca.Status.PENDENTE
+            atual.pago_em = None
+            atual.forma_pagamento = ""
         atual.baixa_manual = False
-        atual.save(update_fields=["status", "pago_em", "forma_pagamento", "baixa_manual"])
+        atual.save(update_fields=["status", "pago_em", "forma_pagamento", "baixa_manual", "pago_em_dobro_em"])
 
 
 def cancelar_cobranca(cobranca: Cobranca) -> None:
@@ -262,6 +333,20 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
             cobranca.baixa_manual = False
             cobranca.save(update_fields=["status", "forma_pagamento", "pago_em", "baixa_manual"])
             return aviso
+        elif situacao.aprovado and cobranca.status == Cobranca.Status.PAGA and cobranca.baixa_manual:
+            if cobranca.pago_em_dobro_em:
+                return ""  # notificação repetida do mesmo Pix
+            cobranca.pago_em_dobro_em = situacao.pago_em or timezone.now()
+            cobranca.save(update_fields=["pago_em_dobro_em"])
+            # Só depois de gravar: o e-mail não pode sair se a transação for desfeita
+            transaction.on_commit(partial(avisos.avisar_pagamento_em_dobro, cobranca.pk))
+            return "Pix pago numa cobrança que já tinha baixa manual: pagamento em dobro."
+        elif situacao.estornado and cobranca.pago_em_dobro_em:
+            # O dono devolveu o Pix: resta a baixa manual
+            cobranca.pago_em_dobro_em = None
+            cobranca.limpar_pix()
+            cobranca.save(update_fields=["pago_em_dobro_em", *Cobranca.CAMPOS_PIX])
+            return "Pix pago em dobro foi devolvido."
         elif situacao.estornado and cobranca.status == Cobranca.Status.PAGA and not cobranca.baixa_manual:
             cobranca.status = Cobranca.Status.PENDENTE
             cobranca.pago_em = None
@@ -272,7 +357,7 @@ def _aplicar_situacao(cobranca: Cobranca, situacao) -> str:
         elif situacao.cancelado and cobranca.status == Cobranca.Status.PENDENTE:
             # Pix expirado/cancelado: libera para gerar um novo
             cobranca.limpar_pix()
-            cobranca.save(update_fields=["gateway_id", "pix_copia_cola", "pix_qr_code_base64", "pix_expira_em"])
+            cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
     return ""
 
 
