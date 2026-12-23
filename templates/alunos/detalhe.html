@@ -7,10 +7,11 @@
 </div>
 <p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|telefone|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
 
-<div class="grid grid-cols-3 gap-3 mb-6 text-sm">
-  <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Em aberto</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.em_aberto|reais }}</p></div>
-  <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Atrasado</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap {% if resumo.atrasado %}text-red-700{% endif %}">{{ resumo.atrasado|reais }}</p></div>
-  <div class="bg-white rounded-xl shadow-sm p-3"><p class="text-xs sm:text-sm text-gray-500">Já pago</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.pago|reais }}</p></div>
+{# No celular, em linhas como no painel: lado a lado, valores acima de mil não cabem #}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mb-6">
+  <div class="bg-white rounded-xl shadow-sm px-4 py-2 sm:p-3 flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Em aberto</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.em_aberto|reais }}</p></div>
+  <div class="bg-white rounded-xl shadow-sm px-4 py-2 sm:p-3 flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Atrasado</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap {% if resumo.atrasado %}text-red-700{% endif %}">{{ resumo.atrasado|reais }}</p></div>
+  <div class="bg-white rounded-xl shadow-sm px-4 py-2 sm:p-3 flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Já pago</p><p class="text-base sm:text-lg font-semibold whitespace-nowrap">{{ resumo.pago|reais }}</p></div>
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">

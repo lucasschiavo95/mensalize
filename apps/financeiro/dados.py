@@ -5,12 +5,13 @@ import io
 import zipfile
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.alunos.models import Aluno, Matricula, Plano
 
 from .models import Cobranca
-from .services import cancelar_cobranca
+from .services import cancelar_cobranca, cancelar_um_pix_sobrando, pix_sobrando
 
 # ---------------------------------------------------------------------- Exportar
 
@@ -140,6 +141,12 @@ def exportar(organizacao) -> bytes:
 class PixPagoAgora(Exception):
     """Um Pix já tinha sido pago quando iam apagar a cobrança: o dono precisa saber antes."""
 
+    def __init__(self, cobranca):
+        super().__init__(
+            f"O aluno não foi excluído: o Pix de {cobranca.competencia:%m/%Y} já tinha sido pago. "
+            "Confira o pagamento e, se ainda quiser apagar tudo, exclua de novo."
+        )
+
 
 @transaction.atomic
 def apagar_alunos(alunos) -> None:
@@ -154,14 +161,15 @@ def excluir_aluno(aluno: Aluno) -> None:
 
     Levanta GatewayErro (Mercado Pago fora do ar) ou PixPagoAgora sem apagar nada; as
     cobranças já canceladas até ali ficam canceladas, aqui e no Mercado Pago."""
-    for cobranca in Cobranca.objects.pendentes().filter(matricula__aluno=aluno).exclude(gateway_id=""):
+    do_aluno = Q(matricula__aluno=aluno)
+    for cobranca in Cobranca.objects.pendentes().filter(do_aluno).exclude(gateway_id=""):
         cancelar_cobranca(cobranca)
         cobranca.refresh_from_db()
         if cobranca.status == Cobranca.Status.PAGA:
-            raise PixPagoAgora(
-                f"O aluno não foi excluído: o Pix de {cobranca.competencia:%m/%Y} já tinha sido pago. "
-                "Confira o pagamento e, se ainda quiser apagar tudo, exclua de novo."
-            )
+            raise PixPagoAgora(cobranca)
+    for cobranca in pix_sobrando().filter(do_aluno):
+        if not cancelar_um_pix_sobrando(cobranca.pk):
+            raise PixPagoAgora(cobranca)
     apagar_alunos(Aluno.objects.filter(pk=aluno.pk))
 
 

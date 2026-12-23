@@ -176,33 +176,46 @@ def _pagar_com_pix(cobranca: Cobranca, situacao) -> str:
     return "O Pix desta cobrança já tinha sido pago: ela foi marcada como paga por Pix."
 
 
-def cancelar_pix_de_baixas() -> int:
-    """Tenta de novo cancelar o Pix das cobranças com baixa manual (o gateway falhou na hora)."""
-    pendentes = (
+def pix_sobrando():
+    """Cobranças com baixa manual ou canceladas cujo Pix ainda vale, porque o gateway falhou
+    ou estava desconectado na hora de cancelar."""
+    return (
         Cobranca.objects.filter(
-            status=Cobranca.Status.PAGA,
-            baixa_manual=True,
+            Q(status=Cobranca.Status.PAGA, baixa_manual=True) | Q(status=Cobranca.Status.CANCELADA),
             pago_em_dobro_em__isnull=True,
             organizacao__conta_mercadopago__isnull=False,
         )
-        .exclude(gateway_id="")
+        .exclude(pix_copia_cola="")
         .filter(Q(pix_expira_em__isnull=True) | Q(pix_expira_em__gt=timezone.now()))
     )
+
+
+def cancelar_um_pix_sobrando(pk: int) -> bool:
+    """Cancela o Pix de uma cobrança de pix_sobrando(). False se não havia mais o que cancelar
+    ou se ele já tinha sido pago (a cobrança registra o pagamento). Levanta GatewayErro."""
+    with transaction.atomic():
+        cobranca = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=pk)
+        if not pix_sobrando().filter(pk=pk).exists():
+            return False  # desfizeram a baixa ou reabriram agora há pouco: o Pix volta a valer
+        try:
+            if not _cancelar_pix(cobranca):
+                return False
+        except PixJaPago as e:
+            _aplicar_situacao(cobranca, e.situacao)
+            return False
+        cobranca.limpar_pix()
+        cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
+        return True
+
+
+def cancelar_pix_sobrando() -> int:
+    """Tenta de novo cancelar os Pix que sobraram (o gateway falhou na hora)."""
     cancelados = 0
-    for pk in list(pendentes.values_list("pk", flat=True)):
-        with transaction.atomic():
-            cobranca = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=pk)
-            if cobranca.status != Cobranca.Status.PAGA or not cobranca.baixa_manual:
-                continue  # desfizeram a baixa agora há pouco: o Pix volta a valer
-            try:
-                if _cancelar_pix(cobranca):
-                    cobranca.limpar_pix()
-                    cobranca.save(update_fields=Cobranca.CAMPOS_PIX)
-                    cancelados += 1
-            except PixJaPago as e:
-                _aplicar_situacao(cobranca, e.situacao)
-            except GatewayErro as e:
-                logger.warning("Pix da cobrança %s ainda não cancelado: %s", pk, e)
+    for pk in list(pix_sobrando().values_list("pk", flat=True)):
+        try:
+            cancelados += cancelar_um_pix_sobrando(pk)
+        except GatewayErro as e:
+            logger.warning("Pix da cobrança %s ainda não cancelado: %s", pk, e)
     return cancelados
 
 
@@ -264,6 +277,9 @@ def reabrir_cobranca(cobranca: Cobranca) -> None:
         atual.save(update_fields=["status", "cancelada_em", *Cobranca.CAMPOS_PIX])
 
 
+SO_EDITA_PENDENTE = "Só dá para editar uma cobrança pendente."
+
+
 def editar_cobranca(cobranca: Cobranca, valor_centavos: int, vencimento: date) -> str:
     """Corrige o valor e o vencimento de uma cobrança pendente. Devolve um aviso, se houver.
 
@@ -275,7 +291,7 @@ def editar_cobranca(cobranca: Cobranca, valor_centavos: int, vencimento: date) -
     with transaction.atomic():
         atual = Cobranca.objects.select_for_update().select_related("organizacao").get(pk=cobranca.pk)
         if atual.status != Cobranca.Status.PENDENTE:
-            raise BaixaInvalida("Só dá para editar uma cobrança pendente.")
+            raise BaixaInvalida(SO_EDITA_PENDENTE)
         if valor_centavos != atual.valor_centavos:
             try:
                 if not _cancelar_pix(atual) and atual.pix_valido:

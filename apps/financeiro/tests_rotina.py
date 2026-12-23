@@ -10,7 +10,7 @@ from .tests import criar_org
 ETAPAS = [
     "apps.financeiro.services.renovar_tokens_vencendo",
     "apps.financeiro.services.gerar_cobrancas",
-    "apps.financeiro.services.cancelar_pix_de_baixas",
+    "apps.financeiro.services.cancelar_pix_sobrando",
     "apps.financeiro.services.gerar_pix_pendentes",
     "apps.financeiro.lembretes.enviar_lembretes",
     "apps.financeiro.services.reprocessar_webhooks_pendentes",
@@ -37,7 +37,7 @@ class RotinaTest(TestCase):
         self.assertEqual(chamadas, ["tokens", "cobrancas", "baixas", "pix", "lembretes", "webhooks"])
         for trecho in (
             "3 cobrança(s) criada(s)",
-            "4 Pix cancelado(s) de cobranças com baixa manual",
+            "4 Pix cancelado(s) de cobranças já pagas ou canceladas",
             "2 Pix gerado(s)",
             "5 lembrete(s) enviado(s)",
             "1 webhook(s) reprocessado(s)",

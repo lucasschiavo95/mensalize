@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from apps.financeiro.dados import PixPagoAgora, excluir_aluno
 from apps.financeiro.gateways.base import GatewayErro
 from apps.financeiro.models import Cobranca
-from apps.financeiro.services import gerar_cobrancas, primeiro_vencimento, quando_gera
+from apps.financeiro.services import BaixaInvalida, gerar_cobrancas, primeiro_vencimento, quando_gera
 from apps.financeiro.templatetags.dinheiro import reais
 from apps.financeiro.whatsapp import por_link_whatsapp
 from apps.organizacoes.decorators import requer_organizacao
@@ -133,7 +133,7 @@ def aluno_excluir(request, pk):
     if request.method == "POST":
         try:
             excluir_aluno(aluno)
-        except (GatewayErro, PixPagoAgora) as e:
+        except (GatewayErro, BaixaInvalida, PixPagoAgora) as e:
             messages.error(request, str(e))
             return redirect("aluno_detalhe", pk=pk)
         messages.success(request, f"{aluno.nome} foi excluído do sistema, com o histórico de cobranças.")

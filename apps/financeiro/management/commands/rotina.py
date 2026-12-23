@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 ETAPAS = [
     (services, "renovar_tokens_vencendo", "token(s) do Mercado Pago renovado(s)"),
     (services, "gerar_cobrancas", "cobrança(s) criada(s)"),
-    (services, "cancelar_pix_de_baixas", "Pix cancelado(s) de cobranças com baixa manual"),
+    (services, "cancelar_pix_sobrando", "Pix cancelado(s) de cobranças já pagas ou canceladas"),
     (services, "gerar_pix_pendentes", "Pix gerado(s)"),
     (lembretes, "enviar_lembretes", "lembrete(s) enviado(s)"),
     (services, "reprocessar_webhooks_pendentes", "webhook(s) reprocessado(s)"),

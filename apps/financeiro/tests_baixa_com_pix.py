@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import Cobranca, ContaMercadoPago, EventoWebhook
-from .services import BaixaInvalida, cancelar_pix_de_baixas, criar_pix, dar_baixa_manual, desfazer_baixa
+from .services import BaixaInvalida, cancelar_pix_sobrando, criar_pix, dar_baixa_manual, desfazer_baixa
 from .tests_mercadopago import MP_SETTINGS, BaseMP, ComPixMP, pagamento_mp, resposta
 
 API = "apps.financeiro.gateways.mercadopago.requests"
@@ -71,18 +71,18 @@ class BaixaComPixTest(ComPixMP):
         self.assertContains(self.baixa(), "o Pix ainda pode ser pago")
         self.assertEqual((self.cobranca.status, self.cobranca.gateway_id), ("paga", "555"))
 
-        self.assertEqual(cancelar_pix_de_baixas(), 0)  # continua fora do ar
+        self.assertEqual(cancelar_pix_sobrando(), 0)  # continua fora do ar
         self.put.side_effect = None
-        self.assertEqual(cancelar_pix_de_baixas(), 1)
-        self.assertEqual(cancelar_pix_de_baixas(), 0)
+        self.assertEqual(cancelar_pix_sobrando(), 1)
+        self.assertEqual(cancelar_pix_sobrando(), 0)
         self.cobranca.refresh_from_db()
         self.assertEqual((self.cobranca.status, self.cobranca.gateway_id), ("paga", ""))
 
     def test_rotina_nao_mexe_em_pix_pago_nem_vencido(self):
         Cobranca.objects.update(status="paga", forma_pagamento="pix")  # paga pelo próprio Pix
-        self.assertEqual(cancelar_pix_de_baixas(), 0)
+        self.assertEqual(cancelar_pix_sobrando(), 0)
         Cobranca.objects.update(baixa_manual=True, pix_expira_em=timezone.now() - timedelta(hours=1))
-        self.assertEqual(cancelar_pix_de_baixas(), 0)
+        self.assertEqual(cancelar_pix_sobrando(), 0)
         self.put.assert_not_called()
 
     def test_mercado_pago_desconectado(self):
@@ -124,7 +124,7 @@ class BaixaComPixTest(ComPixMP):
         self.put.side_effect = None
         self.put.return_value = resposta(400, {})
         self.get.return_value = self.situacao("approved")
-        cancelar_pix_de_baixas()
+        cancelar_pix_sobrando()
         self.cobranca.refresh_from_db()
         self.assertIsNotNone(self.cobranca.pago_em_dobro_em)
 

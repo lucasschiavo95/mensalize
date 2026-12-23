@@ -13,6 +13,7 @@ from .forms import CobrancaForm
 from .gateways.base import GatewayErro, PixNaoConfigurado
 from .models import Cobranca
 from .services import (
+    SO_EDITA_PENDENTE,
     BaixaInvalida,
     cancelar_cobranca,
     criar_pix,
@@ -82,16 +83,19 @@ def cobranca_linha(request, pk):
     return _linha(request, cobranca, passo=passo, form=form)
 
 
-def _acao_na_linha(request, pk, acao, *args):
+def _acao_na_linha(request, pk, acao, *args, se_recusar=""):
     """Executa a ação do serviço e devolve a linha com a situação atual. O aviso é o que a
-    ação devolveu ou o motivo da recusa (ex.: outra aba já deu baixa, ou o Pix caiu antes)."""
+    ação devolveu ou o motivo da recusa (ex.: outra aba já deu baixa, ou o Pix caiu antes).
+
+    se_recusar: passo que fica aberto na recusa, para corrigir sem recomeçar (veja _linha)."""
     cobranca = _cobranca_da_org(request, pk)
+    passo = ""
     try:
         aviso = acao(cobranca, *args)
     except (BaixaInvalida, GatewayErro) as e:
-        aviso = str(e)
+        aviso, passo = str(e), se_recusar
     cobranca.refresh_from_db()
-    return _linha(request, cobranca, aviso)
+    return _linha(request, cobranca, aviso, passo=passo)
 
 
 @require_POST
@@ -107,7 +111,7 @@ def cobranca_baixa(request, pk):
         invalida = True
     if invalida:
         return _linha(request, _cobranca_da_org(request, pk), "Confira a data do pagamento.", passo="forma")
-    return _acao_na_linha(request, pk, dar_baixa_manual, forma, recebido_em)
+    return _acao_na_linha(request, pk, dar_baixa_manual, forma, recebido_em, se_recusar="forma")
 
 
 @require_POST
@@ -132,6 +136,8 @@ def cobranca_reabrir(request, pk):
 @requer_organizacao
 def cobranca_editar(request, pk):
     cobranca = _cobranca_da_org(request, pk)
+    if cobranca.status != Cobranca.Status.PENDENTE:  # antes dos erros do formulário, que nem apareceria
+        return _linha(request, cobranca, SO_EDITA_PENDENTE)
     form = CobrancaForm(request.POST, cobranca=cobranca)
     if not form.is_valid():
         return _linha(request, cobranca, passo="editar", form=form)

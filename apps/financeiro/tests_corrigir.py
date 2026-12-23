@@ -66,6 +66,8 @@ class EditarCobrancaTest(Base):
             resp = self.enviar("editar", valor="50", vencimento="2026-12-20")
             self.assertContains(resp, "Só dá para editar uma cobrança pendente.")
             self.assertEqual(self.c.valor_centavos, 14000)
+            # outra aba já resolveu a cobrança: os erros do formulário não explicariam nada
+            self.assertContains(self.enviar("editar", valor="0"), "Só dá para editar uma cobrança pendente.")
 
     def test_vencimento_novo_libera_os_lembretes(self):
         Notificacao.objects.create(organizacao=self.org, cobranca=self.c, tipo="antes", enviado_em=timezone.now())
@@ -191,6 +193,17 @@ class DataDoPagamentoTest(Base):
                 self.assertContains(resp, "Confira a data do pagamento.")
                 self.assertContains(resp, "Recebeu como?")
                 self.assertEqual(self.c.status, "pendente")
+
+    def test_futuro_pergunta_de_novo(self):
+        resp = self.baixa(recebido_em=(timezone.localdate() + timedelta(days=1)).isoformat())
+        self.assertContains(resp, "não pode estar no futuro")
+        self.assertContains(resp, "Recebeu como?")
+
+    def test_baixa_repetida_mostra_a_linha_paga(self):
+        self.baixa()
+        resp = self.baixa()
+        self.assertContains(resp, "só dá para dar baixa em pendente")
+        self.assertNotContains(resp, "Recebeu como?")
 
     def test_futuro_ou_ano_absurdo_nao_da_baixa(self):
         for dia in (timezone.localdate() + timedelta(days=1), date(26, 12, 1)):

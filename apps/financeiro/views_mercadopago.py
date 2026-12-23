@@ -83,7 +83,9 @@ def mp_conectar(request):
 @requer_organizacao
 def mp_retorno(request):
     state_esperado = request.session.pop(SESSAO_STATE, None)
-    if not state_esperado or not secrets.compare_digest(state_esperado, request.GET.get("state", "")):
+    state = request.GET.get("state", "")
+    # Em bytes: compare_digest não aceita texto com acento
+    if not state_esperado or not secrets.compare_digest(state_esperado.encode(), state.encode(errors="replace")):
         messages.error(request, "A autorização expirou ou é inválida. Tente conectar de novo.")
         return redirect("configuracoes")
     code = request.GET.get("code")

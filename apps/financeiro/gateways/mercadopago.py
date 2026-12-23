@@ -46,6 +46,18 @@ def configurado() -> bool:
     return bool(settings.MERCADOPAGO_CLIENT_ID and settings.MERCADOPAGO_CLIENT_SECRET)
 
 
+def _ler(resp) -> dict:
+    """O corpo da resposta. Se não der para ler (ex.: uma página HTML), é falha do gateway."""
+    try:
+        dados = resp.json()
+    except ValueError:
+        dados = None
+    if not isinstance(dados, dict):
+        logger.warning("Mercado Pago respondeu %s com um corpo ilegível: %s", resp.status_code, resp.text[:500])
+        raise GatewayErro("O Mercado Pago respondeu algo inesperado. Tente de novo.")
+    return dados
+
+
 # --------------------------------------------------------------------------- OAuth
 
 
@@ -73,7 +85,14 @@ def _pedir_token(dados: dict) -> dict:
     if resp.status_code != 200:
         logger.warning("Mercado Pago /oauth/token respondeu %s: %s", resp.status_code, resp.text[:500])
         raise GatewayErro("O Mercado Pago recusou a autorização. Tente conectar de novo.")
-    return resp.json()
+    recebidos = _ler(resp)
+    faltam = [c for c in ("user_id", "access_token", "refresh_token") if not recebidos.get(c)]
+    if faltam:
+        # Só os nomes: o resto da resposta pode ter tokens. O refresh_token só vem se o
+        # aplicativo tiver a permissão "offline_access"
+        logger.error("Mercado Pago /oauth/token respondeu sem %s.", ", ".join(faltam))
+        raise GatewayErro("O Mercado Pago não enviou a autorização completa. Tente conectar de novo.")
+    return recebidos
 
 
 def trocar_codigo(code: str, redirect_uri: str) -> dict:
@@ -87,7 +106,7 @@ def aplicar_token(conta, dados: dict) -> None:
     conta.access_token = dados["access_token"]
     # O refresh token é de uso único: sempre guardar o novo
     conta.refresh_token = dados["refresh_token"]
-    conta.expira_em = timezone.now() + timedelta(seconds=int(dados.get("expires_in", 15552000)))
+    conta.expira_em = timezone.now() + timedelta(seconds=int(dados.get("expires_in") or 15552000))
     conta.live_mode = bool(dados.get("live_mode", True))
 
 
@@ -144,9 +163,9 @@ class MercadoPagoGateway:
             logger.warning("Mercado Pago /v1/payments respondeu %s: %s", resp.status_code, resp.text[:500])
             raise GatewayErro("O Mercado Pago não aceitou gerar o Pix desta cobrança.")
 
-        dados = resp.json()
+        dados = _ler(resp)
         pix = (dados.get("point_of_interaction") or {}).get("transaction_data") or {}
-        if not pix.get("qr_code"):
+        if not (pix.get("qr_code") and dados.get("id")):
             raise GatewayErro("O Mercado Pago não devolveu o código Pix.")
         return PixGerado(
             gateway_id=str(dados["id"]),
@@ -162,15 +181,15 @@ class MercadoPagoGateway:
             raise GatewayErro("Não foi possível consultar o pagamento no Mercado Pago.") from e
         if resp.status_code != 200:
             raise GatewayErro(f"Consulta do pagamento {gateway_id} respondeu {resp.status_code}.")
-        d = resp.json()
+        d = _ler(resp)
         status = d.get("status", "")
         return SituacaoPagamento(
-            gateway_id=str(d["id"]),
+            gateway_id=gateway_id,
             status=status,
             aprovado=status == "approved",
             estornado=status in ("refunded", "charged_back"),
             cancelado=status in ("cancelled", "rejected"),
-            valor_centavos=int((Decimal(str(d.get("transaction_amount", 0))) * 100).quantize(Decimal("1"))),
+            valor_centavos=int((Decimal(str(d.get("transaction_amount") or 0)) * 100).quantize(Decimal("1"))),
             pago_em=parse_datetime(d["date_approved"]) if d.get("date_approved") else None,
             referencia_externa=d.get("external_reference") or "",
         )

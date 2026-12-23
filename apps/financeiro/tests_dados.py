@@ -16,7 +16,13 @@ from apps.alunos.models import Aluno, Matricula, Plano
 from apps.organizacoes.models import AceiteTermos, Membro, Organizacao
 
 from .models import Cobranca, ContaMercadoPago, Notificacao
-from .services import gerar_cobrancas
+from .services import (
+    cancelar_cobranca,
+    cancelar_pix_sobrando,
+    cancelar_um_pix_sobrando,
+    dar_baixa_manual,
+    gerar_cobrancas,
+)
 from .tests import criar_org
 from .tests_mercadopago import ComPixMP, conectar, pagamento_mp, resposta
 
@@ -140,6 +146,53 @@ class ExcluirAlunoComPixTest(ComPixMP):
         self.assertEqual(self.cobranca.status, "paga")
         self.excluir()  # avisado, pediu de novo
         self.assertFalse(Aluno.objects.exists())
+
+    @patch(f"{API}.get")
+    @patch(f"{API}.put")
+    def test_cancela_o_pix_que_sobrou_de_uma_baixa(self, put, get):
+        """A baixa vale mesmo com o Mercado Pago fora do ar, mas o Pix continua pagável."""
+        put.side_effect = requests.ConnectionError()
+        dar_baixa_manual(self.cobranca, "dinheiro")
+        self.assertContains(self.excluir(), "Não foi possível falar com o Mercado Pago")
+        self.assertTrue(Aluno.objects.exists())
+        put.side_effect = None
+        put.return_value = resposta(200, {})
+        put.reset_mock()
+        self.excluir()
+        put.assert_called_once()
+        self.assertFalse(Aluno.objects.exists())
+
+    @patch(f"{API}.get")
+    @patch(f"{API}.put")
+    def test_pix_que_sobrou_e_foi_pago_avisa_uma_vez(self, put, get):
+        put.side_effect = requests.ConnectionError()
+        dar_baixa_manual(self.cobranca, "dinheiro")
+        put.side_effect = None
+        put.return_value = resposta(400, {})
+        get.return_value = resposta(200, pagamento_mp(status="approved", ref=f"cobranca:{self.cobranca.pk}"))
+        self.assertContains(self.excluir(), "já tinha sido pago")
+        self.cobranca.refresh_from_db()
+        self.assertIsNotNone(self.cobranca.pago_em_dobro_em)
+        self.excluir()
+        self.assertFalse(Aluno.objects.exists())
+
+    @patch(f"{API}.put")
+    def test_cancela_o_pix_de_cobranca_cancelada_com_a_conta_desconectada(self, put):
+        ContaMercadoPago.objects.all().delete()
+        cancelar_cobranca(self.cobranca)
+        conectar(self.org)
+        put.return_value = resposta(200, {})
+        self.assertEqual(cancelar_pix_sobrando(), 1)  # a rotina também cuida disso
+        self.assertEqual(cancelar_pix_sobrando(), 0)
+        put.assert_called_once()
+
+    @patch(f"{API}.put")
+    def test_nao_cancela_o_pix_que_voltou_a_valer(self, put):
+        """Desfizeram a baixa depois de a rotina listar a cobrança e antes de chegar nela."""
+        self.assertFalse(cancelar_um_pix_sobrando(self.cobranca.pk))
+        put.assert_not_called()
+        self.cobranca.refresh_from_db()
+        self.assertEqual(self.cobranca.gateway_id, "555")
 
 
 class EncerrarContaTest(DoisNegocios):
