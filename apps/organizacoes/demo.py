@@ -71,7 +71,9 @@ def criar_demo(usuario: str, senha: str, hoje: date | None = None) -> Organizaca
     hoje = hoje or timezone.localdate()
     aleatorio = random.Random(2026)  # sempre os mesmos dados
 
-    org = Organizacao.objects.create(nome=NOME_ORGANIZACAO, slug=f"demo-{usuario}", lembretes_email=True)
+    org = Organizacao.objects.create(
+        nome=NOME_ORGANIZACAO, slug=f"demo-{usuario}", lembretes_email=True, chave_pix="pix@example.com"
+    )
     dono = User.objects.create_user(usuario, f"{usuario}@example.com", senha, first_name="Demonstração")
     Membro.objects.create(organizacao=org, usuario=dono, papel=Membro.Papel.DONO)
 

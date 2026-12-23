@@ -4,6 +4,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
@@ -12,7 +13,10 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from apps.alunos.models import Aluno, Matricula
+from apps.organizacoes.chave_pix import tipo
 from apps.organizacoes.decorators import requer_organizacao
+from apps.organizacoes.forms import ChavePixForm
+from apps.organizacoes.models import Organizacao
 
 from . import services
 from .gateways import mercadopago as mp
@@ -33,6 +37,10 @@ def _redirect_uri(request):
 
 @requer_organizacao
 def configuracoes(request):
+    return _pagina_configuracoes(request, ChavePixForm(instance=request.organizacao))
+
+
+def _pagina_configuracoes(request, form_chave):
     org = request.organizacao
     conta = ContaMercadoPago.objects.filter(organizacao=org).first()
     sem_email = (
@@ -51,8 +59,31 @@ def configuracoes(request):
             "email_do_dono": org.email_do_dono,
             "alunos_sem_email": sem_email,
             "eh_dono": eh_dono(request),
+            "form_chave": form_chave,
         },
     )
+
+
+@require_POST
+@requer_organizacao
+def chave_pix_salvar(request):
+    """Só o dono: a chave decide para onde vai o dinheiro."""
+    if not eh_dono(request):
+        raise PermissionDenied
+    # Outra instância: se a chave não valer, a da requisição não pode ficar com o valor recusado
+    form = ChavePixForm(request.POST, instance=Organizacao.objects.get(pk=request.organizacao.pk))
+    if not form.is_valid():
+        return _pagina_configuracoes(request, form)
+    org = form.save()
+    if org.chave_pix:
+        messages.success(
+            request,
+            f"Chave Pix salva ({tipo(org.chave_pix)}): {org.chave_pix}. Confira se está certa: ela vai nas cobranças.",
+        )
+    else:
+        messages.success(request, "Chave Pix removida. As cobranças saem sem ela.")
+    # #top: sem ele o navegador guarda o #chave-pix do formulário e a mensagem fica fora da tela
+    return redirect(reverse("configuracoes") + "#top")
 
 
 @require_POST

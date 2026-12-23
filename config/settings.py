@@ -31,6 +31,11 @@ if URL_PUBLICA:
 # Endereço do admin. Em produção, troque por algo difícil de adivinhar.
 ADMIN_URL = env("ADMIN_URL", default="admin/").strip("/") + "/"
 
+# Continua conectado por 60 dias, contados do último uso: quem entra uma vez por mês, no
+# celular, não precisa digitar a senha toda vez
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+
 # ------------------------------------------------------------------ HTTPS
 # Em produção, ligue HTTPS=True. Fica desligado por padrão para o
 # desenvolvimento local (http://localhost) e os testes funcionarem.

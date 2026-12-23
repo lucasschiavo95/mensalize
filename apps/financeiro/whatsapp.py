@@ -30,8 +30,15 @@ def _link(request, c, com_pix) -> str:
     texto = f"Olá! A mensalidade de {aluno.nome} ({reais(c.valor_centavos)}) "
     texto += "venceu" if c.vencida else "vence"
     texto += f" em {c.vencimento:%d/%m}."
+    pagina = request.build_absolute_uri(reverse("pagar", args=[c.token_publico]))
+    chave = request.organizacao.chave_pix
     if com_pix:
-        texto += " Para pagar via Pix: " + request.build_absolute_uri(reverse("pagar", args=[c.token_publico]))
+        texto += " Para pagar via Pix: " + pagina
+    elif chave:
+        # O WhatsApp copia a mensagem inteira: a página tem o botão que copia só a chave
+        texto += (
+            f"\n\nChave Pix: {chave}\nPara copiar a chave: {pagina}\n\nDepois de pagar, mande o comprovante por aqui."
+        )
     else:
         # Sem Pix, a página só diria para combinar o pagamento: melhor não mandar link
         texto += " Qualquer dúvida, é só responder esta mensagem."

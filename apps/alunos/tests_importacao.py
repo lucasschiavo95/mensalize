@@ -82,6 +82,31 @@ class LerListaTest(TestCase):
         (curto,) = ler_lista("Ana; " + "a" * 64 + "@" + ".".join(["b" * 63] * 2) + ".com")
         self.assertTrue(curto.entra)
 
+    def test_telefone_e_email_colados_no_nome(self):
+        """Do jeito que sai do bloco de notas, sem vírgula nem tabulação."""
+        for texto, nome, telefone, email in (
+            ("Camila Souza (11) 98888-2222", "Camila Souza", "(11) 98888-2222", ""),
+            ("Beatriz Lima - 11 98888-1111", "Beatriz Lima", "(11) 98888-1111", ""),
+            ("5. Giovana Reis 11988886666", "Giovana Reis", "(11) 98888-6666", ""),
+            ("- Ana: +55 11 98888-6666 ana@x.com", "Ana", "(11) 98888-6666", "ana@x.com"),
+            ("Helena helena1@x.com", "Helena", "", "helena1@x.com"),
+            ("Duda 11 98888-3333, mae@x.com", "Duda", "(11) 98888-3333", "mae@x.com"),
+            ("11988883333 Eva", "Eva", "(11) 98888-3333", ""),
+        ):
+            with self.subTest(texto):
+                (linha,) = ler_lista(texto)
+                self.assertEqual((linha.nome, linha.telefone, linha.email), (nome, telefone, email))
+                self.assertTrue(linha.entra)
+
+    def test_colado_no_nome_tambem_e_conferido(self):
+        self.assertEqual(ler_lista("Alice Rocha 11987654321", ["Alice Rocha"])[0].problema, "Nome já cadastrado.")
+        self.assertEqual(ler_lista("Isabela Costa 98888-8888")[0].problema, "Telefone sem DDD.")
+        self.assertEqual(ler_lista("(11) 98888-2222")[0].problema, "Sem nome.")
+
+    def test_nome_com_numero_ou_sinal_fica_como_esta(self):
+        for nome in ("Ana 2", "João Paulo II", "Ana-Clara", "Turma 2015 Bia", "Bia (irmã da Ana)", "D'Ávila Jr."):
+            self.assertEqual(ler_lista(nome)[0].nome, nome)
+
     def test_conferencia_muda_quando_muda_a_lista_ou_o_plano(self):
         base = conferencia("Ana", 1, 10)
         self.assertEqual(base, conferencia("Ana", 1, 10))

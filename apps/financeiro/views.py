@@ -37,7 +37,7 @@ def cobrancas_lista(request):
     )
     status = request.GET.get("status", "")
     if status == "vencidas":
-        cobrancas = cobrancas.vencidas()
+        cobrancas = cobrancas.vencidas().order_by("vencimento", "matricula__aluno__nome", "pk")  # a mais antiga antes
     elif status in Cobranca.Status.values:
         cobrancas = cobrancas.filter(status=status)
     cobrancas = paginar(request, cobrancas)

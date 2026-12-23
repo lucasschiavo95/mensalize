@@ -58,7 +58,7 @@ class AvisoMercadoPagoTest(TestCase):
     @override_settings(**SEM_MP)
     def test_configuracoes_sem_mercado_pago_explica_sem_termos_tecnicos(self):
         resp = self.client.get(reverse("configuracoes"))
-        self.assertContains(resp, "O recebimento por Pix ainda não está disponível")
+        self.assertContains(resp, "O Pix automático ainda não está disponível")
         self.assertNotContains(resp, "MERCADOPAGO_CLIENT_ID")
 
     @override_settings(**SEM_MP)

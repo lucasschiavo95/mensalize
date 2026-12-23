@@ -156,7 +156,7 @@ class DashboardRecebidoTest(TestCase):
         self.client.force_login(user)
         resumo = self.client.get(reverse("dashboard")).context["resumo"]
         self.assertEqual(resumo["recebido"], 10000)
-        self.assertEqual(resumo["pendente"], 0)
+        self.assertEqual(resumo["a_vencer"], 0)
 
 
 @override_settings(DIAS_ANTECEDENCIA_COBRANCA=7)

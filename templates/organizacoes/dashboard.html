@@ -27,12 +27,17 @@
   <strong>Receba por Pix automaticamente:</strong> conecte sua conta do Mercado Pago. As cobranças passam a sair com QR Code e a baixa é automática. →
 </a>
 {% endif %}
-{% if passos %}<h2 class="text-lg font-semibold mb-3">Resumo do mês</h2>{% else %}<h1 class="text-2xl font-semibold mb-4">Resumo do mês</h1>{% endif %}
+{% if convidar_chave_pix %}
+<a href="{% url 'configuracoes' %}#chave-pix" class="block mb-6 rounded-xl bg-marca-claro text-marca-texto px-4 py-3 text-sm">
+  <strong>Cadastre sua chave Pix:</strong> ela vai junto na cobrança, e quem paga não precisa perguntar. →
+</a>
+{% endif %}
+{% if passos %}<h2 class="text-lg font-semibold mb-3">Resumo</h2>{% else %}<h1 class="text-2xl font-semibold mb-4">Resumo</h1>{% endif %}
 {# No celular os três números ficam em linhas finas, para a lista de atrasados aparecer logo #}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 mb-8">
-  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Recebido</p><p class="text-lg sm:text-2xl font-semibold">{{ resumo.recebido|reais }}</p></div>
-  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">A receber</p><p class="text-lg sm:text-2xl font-semibold">{{ resumo.pendente|reais }}</p></div>
-  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Inadimplentes</p><p class="text-lg sm:text-2xl font-semibold {% if resumo.inadimplentes %}text-red-700{% endif %}">{{ resumo.inadimplentes }}</p></div>
+  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Recebido no mês</p><p class="text-lg sm:text-2xl font-semibold">{{ resumo.recebido|reais }}</p></div>
+  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">A vencer</p><p class="text-lg sm:text-2xl font-semibold">{{ resumo.a_vencer|reais }}</p></div>
+  <div class="bg-white px-4 py-3 sm:p-4 rounded-xl shadow-sm flex items-baseline justify-between sm:block"><p class="text-sm text-gray-500">Em atraso{% if resumo.inadimplentes %} · {{ resumo.inadimplentes }} aluno{{ resumo.inadimplentes|pluralize }}{% endif %}</p><p class="text-lg sm:text-2xl font-semibold {% if resumo.atrasado %}text-red-700{% endif %}">{{ resumo.atrasado|reais }}</p></div>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
   <section>

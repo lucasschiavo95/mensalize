@@ -6,7 +6,8 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import TERMOS_VERSAO, AceiteTermos
+from . import chave_pix
+from .models import TERMOS_VERSAO, AceiteTermos, Organizacao
 
 
 class EntrarForm(AuthenticationForm):
@@ -75,3 +76,21 @@ class CadastroForm(UserCreationForm):
 
 class OnboardingForm(forms.Form):
     nome = forms.CharField(label="Nome do seu negócio", max_length=120)
+
+
+class ChavePixForm(forms.ModelForm):
+    class Meta:
+        model = Organizacao
+        fields = ["chave_pix"]
+        labels = {"chave_pix": "Chave"}
+        help_texts = {
+            "chave_pix": "CPF, CNPJ, celular com DDD, e-mail ou chave aleatória. Quem recebe a cobrança vê a "
+            "chave: se não quiser mostrar seu CPF, use uma aleatória."
+        }
+        widgets = {"chave_pix": forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none"})}
+
+    def clean_chave_pix(self):
+        chave = " ".join(self.cleaned_data["chave_pix"].split())
+        if chave:
+            chave_pix.validar(chave)
+        return chave

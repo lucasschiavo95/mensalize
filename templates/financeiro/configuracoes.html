@@ -12,7 +12,7 @@
     {% if request.organizacao.lembretes_email %}<span class="text-xs bg-green-50 text-green-800 rounded-full px-2 py-0.5">Ligados</span>
     {% else %}<span class="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">Desligados</span>{% endif %}
   </div>
-  <p class="text-sm text-gray-600 mt-2">Quem paga recebe um e-mail 3 dias antes do vencimento, no dia e 3 dias depois, se a mensalidade ainda estiver em aberto. Os e-mails saem entre 8h e 20h, em nome de {{ request.organizacao.nome }}{% if conta %}, com o link do Pix{% endif %}.</p>
+  <p class="text-sm text-gray-600 mt-2">Quem paga recebe um e-mail 3 dias antes do vencimento, no dia e 3 dias depois, se a mensalidade ainda estiver em aberto. Os e-mails saem entre 8h e 20h, em nome de {{ request.organizacao.nome }}{% if conta %}, com o link do Pix{% elif request.organizacao.chave_pix %}, com a sua chave Pix{% endif %}.</p>
   {% if email_do_dono %}
     <p class="text-sm text-gray-600 mt-2">Se alguém responder, a resposta chega em <strong>{{ email_do_dono }}</strong>.</p>
   {% else %}
@@ -31,8 +31,18 @@
     {% endif %}
   </form>
 </section>
+{% if eh_dono %}
+<section id="chave-pix" class="bg-white rounded-xl shadow-sm p-5 max-w-xl mb-6">
+  <h2 class="font-semibold">Sua chave Pix</h2>
+  <p class="text-sm text-gray-600 mt-2 mb-4">{% if conta %}Com o Mercado Pago conectado, a cobrança leva o Pix automático. A chave só aparece se ele não puder ser gerado.{% else %}Vai junto na cobrança por WhatsApp e e-mail e na página de pagamento. O dinheiro cai direto na sua conta, e você dá baixa quando receber.{% endif %}</p>
+  <form method="post" action="{% url 'chave_pix_salvar' %}#chave-pix">{% csrf_token %}
+    {{ form_chave.as_div }}
+    <button class="acao">Salvar chave</button>
+  </form>
+</section>
+{% endif %}
 <section class="bg-white rounded-xl shadow-sm p-5 max-w-xl">
-  <h2 class="font-semibold">Recebimento por Pix (Mercado Pago)</h2>
+  <h2 class="font-semibold">Pix automático (Mercado Pago)</h2>
   {% if conta %}
     <p class="text-sm text-green-700 mt-2">Conectado à conta do Mercado Pago nº {{ conta.mp_user_id }}{% if not conta.live_mode %} (modo de teste){% endif %}.</p>
     <p class="text-sm text-gray-600 mt-1">As cobranças saem com QR Code Pix e são marcadas como pagas automaticamente. O dinheiro cai direto na sua conta do Mercado Pago.</p>
@@ -46,7 +56,7 @@
         <button class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm font-medium">Conectar com Mercado Pago</button>
       </form>
     {% else %}
-      <p class="text-sm text-gray-600 mt-4">O recebimento por Pix ainda não está disponível. Enquanto isso, mande a cobrança pelo WhatsApp e dê baixa quando receber.</p>
+      <p class="text-sm text-gray-600 mt-4">O Pix automático ainda não está disponível. Enquanto isso, use a sua chave Pix e dê baixa quando receber.</p>
       {% if user.is_staff %}<p class="text-xs text-amber-700 mt-2">Para a equipe: defina MERCADOPAGO_CLIENT_ID e MERCADOPAGO_CLIENT_SECRET no servidor (docs/mercadopago.md).</p>{% endif %}
     {% endif %}
   {% endif %}

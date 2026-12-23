@@ -27,6 +27,7 @@ Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
 - Cobranças geradas sozinhas todo mês, sem duplicar e sem pular meses
 - Pix pelo Mercado Pago de cada negócio, com baixa automática pelo webhook
 - Link de pagamento para mandar no WhatsApp; lembretes por e-mail antes e depois do vencimento
+- Chave Pix do próprio negócio na cobrança, para quem não usa o Mercado Pago
 - Baixa manual (dinheiro, transferência), com a data do pagamento, e que pode ser desfeita
 - Correção de valor e vencimento de uma cobrança; a cancelada pode ser reaberta
 - Cópia dos dados em planilhas, exclusão de aluno e encerramento da conta (LGPD)

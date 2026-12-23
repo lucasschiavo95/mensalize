@@ -179,8 +179,8 @@ def _avisar_pendentes(request, matricula):
     if n:
         messages.info(
             request,
-            f"Esta matrícula ainda tem {n} cobrança(s) pendente(s). "
-            "Se não forem ser cobradas, cancele-as no histórico abaixo.",
+            f"Esta matrícula ainda tem {n} {'cobrança pendente' if n == 1 else 'cobranças pendentes'}. "
+            "Para não cobrar, toque em Editar, no histórico abaixo, e em Cancelar cobrança.",
         )
 
 

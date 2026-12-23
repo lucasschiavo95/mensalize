@@ -34,6 +34,18 @@
       </div>
       <p class="text-xs text-gray-500 mt-4">O Pix vai direto para a conta de {{ c.organizacao.nome }}, pelo Mercado Pago.</p>
     </div>
+  {% elif c.organizacao.chave_pix %}
+    <div class="mt-6 border-t border-gray-200 pt-5">
+      <h2 class="font-semibold">Pague com Pix</h2>
+      <label for="pix" class="block text-sm text-gray-600 mt-3">Chave Pix de {{ c.organizacao.nome }}</label>
+      <input id="pix" readonly value="{{ c.organizacao.chave_pix }}" class="w-full border border-gray-300 rounded-lg p-2 mt-1 text-center">
+      <button type="button" id="copiar" class="w-full bg-marca hover:bg-marca-escuro text-white rounded-lg py-2 mt-2"
+              onclick="navigator.clipboard.writeText(document.getElementById('pix').value).then(() => this.textContent = 'Chave copiada!')">
+        Copiar chave Pix
+      </button>
+      <p class="text-xs text-gray-500 mt-2">No app do seu banco, escolha Pix, cole a chave e digite o valor: {{ c.valor_centavos|reais }}. Confira o nome de quem recebe antes de confirmar.</p>
+      <p class="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Depois de pagar, mande o comprovante para {{ c.organizacao.nome }}. Se já pagou, pode desconsiderar.</p>
+    </div>
   {% elif erro_pix %}
     <p class="mt-6 text-sm text-gray-600">Não deu para gerar o código Pix agora. Tente de novo em alguns minutos.</p>
     <p class="text-xs text-gray-500 mt-1">Se continuar assim, fale com {{ c.organizacao.nome }}.</p>

@@ -48,6 +48,7 @@ urlpatterns = [
     path("configuracoes/", mp.configuracoes, name="configuracoes"),
     path("configuracoes/dados/", dados.dados_baixar, name="dados_baixar"),
     path("configuracoes/encerrar/", dados.conta_encerrar, name="conta_encerrar"),
+    path("configuracoes/chave-pix/", mp.chave_pix_salvar, name="chave_pix_salvar"),
     path("configuracoes/lembretes/", mp.lembretes_alternar, name="lembretes_alternar"),
     path("integracoes/mercadopago/conectar/", mp.mp_conectar, name="mp_conectar"),
     path("integracoes/mercadopago/retorno/", mp.mp_retorno, name="mp_retorno"),

@@ -3,9 +3,13 @@
 Uma linha por aluno. As colunas podem vir separadas por tabulação (copiar e colar de
 planilha), ponto e vírgula ou vírgula. A primeira é o nome; das outras, o que tem @ é
 e-mail e o que tem número é telefone, em qualquer ordem. O resto é ignorado.
+
+Sem separador ("5. Ana Souza - 11 99999-0000"), o telefone e o e-mail são tirados de
+dentro do nome.
 """
 
 import hashlib
+import re
 from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
@@ -19,6 +23,13 @@ CABECALHOS = {"nome", "aluno", "nome do aluno", "alunos", "nomes"}
 # 1ª coluna se chame "Nome completo" ou "Aluno(a)"
 TITULOS_DE_COLUNA = ("telefone", "celular", "whatsapp", "fone", "e-mail", "email")
 MAX_EMAIL = 254  # tamanho do campo no banco
+
+
+# "5. Ana", "5) Ana", "5 - Ana", "- Ana", "• Ana": numeração ou marcador antes do nome
+MARCADOR = re.compile(r"^\s*(?:\d{1,3}\s*[.)ºª-]+|[-\u2013•*])\s*(?=[^\W\d])")
+EMAIL_NO_NOME = re.compile(r"[^\s<>()]+@[^\s<>()]+")
+# 8 dígitos ou mais, com os sinais de um telefone no meio
+TELEFONE_NO_NOME = re.compile(r"[+(]*\d(?:[ ().-]*\d){7,}")
 
 
 @dataclass
@@ -45,6 +56,20 @@ def _parece_telefone(valor):
     return any(ch.isdigit() for ch in valor) and all(ch.isdigit() or ch in " ()+-." for ch in valor)
 
 
+def _separar_nome(texto):
+    """ "5. Ana Souza - 11 99999-0000" -> ("Ana Souza", ["11 99999-0000"])"""
+    texto = MARCADOR.sub("", texto)
+    achados = []
+    for padrao in (EMAIL_NO_NOME, TELEFONE_NO_NOME):
+        achado = padrao.search(texto)
+        if achado:
+            achados.append(achado[0])
+            texto = f"{texto[: achado.start()]} {texto[achado.end() :]}"
+    if achados:
+        texto = re.sub(r"\(\s*\)|<\s*>", " ", texto).strip(" -\u2013:|/.")
+    return " ".join(texto.split()), achados
+
+
 def _cabecalho(nome, resto):
     if nome.casefold() in CABECALHOS:
         return True
@@ -63,7 +88,8 @@ def ler_lista(texto, nomes_cadastrados=()):
         if not bruta.strip():
             continue
         nome, *resto = _colunas(bruta)
-        nome = " ".join(nome.split())
+        nome, de_dentro_do_nome = _separar_nome(nome)
+        resto = de_dentro_do_nome + resto
         if not linhas and _cabecalho(nome, resto):
             continue  # linha de títulos da planilha
         linha = Linha(numero=numero, nome=nome)

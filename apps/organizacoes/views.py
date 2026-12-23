@@ -138,15 +138,13 @@ def dashboard(request):
             filter=Q(status=Cobranca.Status.PAGA, pago_em__year=hoje.year, pago_em__month=hoje.month),
             default=0,
         ),
-        # A receber: cobranças com vencimento neste mês que ainda estão em aberto
-        pendente=Sum(
-            "valor_centavos",
-            filter=Q(status=Cobranca.Status.PENDENTE, vencimento__year=hoje.year, vencimento__month=hoje.month),
-            default=0,
-        ),
+        # Tudo o que está em aberto, de qualquer mês: ou ainda vai vencer, ou está em atraso
+        a_vencer=Sum("valor_centavos", filter=Q(status=Cobranca.Status.PENDENTE, vencimento__gte=hoje), default=0),
     )
     vencidas = cobrancas.vencidas().select_related("matricula__aluno")
-    resumo["inadimplentes"] = vencidas.aggregate(n=Count("matricula__aluno", distinct=True))["n"]
+    resumo |= vencidas.aggregate(
+        atrasado=Sum("valor_centavos", default=0), inadimplentes=Count("matricula__aluno", distinct=True)
+    )
     proximas = (
         cobrancas.pendentes()
         .filter(vencimento__gte=hoje)
@@ -156,7 +154,9 @@ def dashboard(request):
     com_pix = tem_pix(request.organizacao)
     mp_disponivel = mercadopago.configurado()
     passos = _primeiros_passos(request.organizacao, mp_disponivel=mp_disponivel, com_pix=com_pix)
-    vencidas_lista = list(vencidas[:10])
+    vencidas_lista = list(
+        vencidas.order_by("vencimento", "matricula__aluno__nome", "pk")[:10]
+    )  # quem deve há mais tempo
     por_link_whatsapp(request, vencidas_lista)
     return render(
         request,
@@ -168,6 +168,7 @@ def dashboard(request):
             "passos": passos,
             # Enquanto há primeiros passos, o convite ao Mercado Pago é o passo 4
             "convidar_mercadopago": mp_disponivel and not com_pix and not passos,
+            "convidar_chave_pix": not (mp_disponivel or com_pix or passos or request.organizacao.chave_pix),
         },
     )
 
@@ -206,6 +207,15 @@ def _primeiros_passos(org, mp_disponivel=False, com_pix=False):
                 "titulo": "Receba por Pix (opcional)",
                 "texto": "Conecte o Mercado Pago: a cobrança sai com QR Code e a baixa é automática.",
                 "url": reverse("configuracoes"),
+            }
+        )
+    else:
+        passos.append(
+            {
+                "feito": bool(org.chave_pix),
+                "titulo": "Cadastre sua chave Pix (opcional)",
+                "texto": "Ela vai junto na cobrança, para quem paga não precisar perguntar.",
+                "url": reverse("configuracoes") + "#chave-pix",
             }
         )
     return passos

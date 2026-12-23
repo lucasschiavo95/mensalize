@@ -60,7 +60,7 @@ class MatriculaAcoesTest(TestCase):
         gerar_cobrancas(date(2026, 12, 5))
         resp = self.acao("encerrar")
         resp = self.client.get(resp.url)
-        self.assertContains(resp, "1 cobrança(s) pendente(s)")
+        self.assertContains(resp, "1 cobrança pendente. ")
         self.assertEqual(Cobranca.objects.get().status, Cobranca.Status.PENDENTE)
 
     def test_acao_desconhecida_e_get_sao_recusados(self):

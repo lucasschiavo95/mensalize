@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from . import chave_pix
+
 
 class Organizacao(models.Model):
     """O cliente do SaaS (escolinha, professor, personal). Cada um é um tenant."""
@@ -9,6 +11,8 @@ class Organizacao(models.Model):
     slug = models.SlugField(unique=True)
     # Lembretes automáticos por e-mail para quem paga (desligado até o dono ligar)
     lembretes_email = models.BooleanField("lembretes por e-mail", default=False)
+    # Do próprio dono: vai na cobrança quando não há Mercado Pago (a baixa é manual)
+    chave_pix = models.CharField("chave Pix", max_length=chave_pix.TAMANHO_MAXIMO, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -66,7 +70,7 @@ class DaOrganizacao(models.Model):
 
 # Data da versão atual dos termos de uso e da política de privacidade. Ao mudar
 # o texto de templates/legal/, atualize esta data: o aceite guarda a versão.
-TERMOS_VERSAO = "2026-12-22"
+TERMOS_VERSAO = "2026-12-23"
 
 
 class AceiteTermos(models.Model):
