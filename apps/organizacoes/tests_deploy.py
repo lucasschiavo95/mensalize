@@ -104,7 +104,9 @@ class PrepararDeployTest(SimpleTestCase):
         return r, dict(linha.split("=", 1) for linha in linhas)
 
     def test_respostas_certas_passam_no_check_de_producao(self):
-        r, v = self.responder("mensalize.up.railway.app", "ana@gmail.com", "Ana Conceição, CPF 52998224725", self.CHAVE)
+        r, v = self.responder(
+            "mensalize.up.railway.app", "ana@gmail.com", "ana@gmail.com", "Ana Conceição, CPF 52998224725", self.CHAVE
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(v["URL_PUBLICA"], "https://mensalize.up.railway.app")
         self.assertEqual(v["EMAIL_REMETENTE"], "Mensalize <ana@gmail.com>")
@@ -122,7 +124,8 @@ class PrepararDeployTest(SimpleTestCase):
             "não sei",
             "https://mensalize.up.railway.app/cadastro/",
             "ana",
-            "ana@gmail.com",
+            "Ana <ana@gmail.com>",
+            "contato@gmail.com",
             "Ana",
             "Escola da Ana 11.222.333/0001-81",
             self.CHAVE.replace("xkeysib", "xsmtpsib"),
@@ -141,13 +144,29 @@ class PrepararDeployTest(SimpleTestCase):
         self.assertIn("Cancelado", r.stdout)
 
     def test_rodar_de_novo_mantem_as_chaves_sorteadas(self):
-        respostas = ("a.up.railway.app", "ana@gmail.com", "Ana Souza 52998224725", self.CHAVE)
+        respostas = ("a.up.railway.app", "ana@gmail.com", "ana@gmail.com", "Ana Souza", self.CHAVE)
         _, antes = self.responder(*respostas)
-        r, depois = self.responder("b.up.railway.app", *respostas[1:])
+        self.arquivo.write_text(
+            self.arquivo.read_text(encoding="utf-8").replace("https://a.", "https://b."), encoding="utf-8"
+        )
+        r, depois = self.responder()
         self.assertEqual(depois["URL_PUBLICA"], "https://b.up.railway.app")
         for nome in ("SECRET_KEY", "CHAVE_CRIPTOGRAFIA", "ADMIN_URL"):
             self.assertEqual(antes[nome], depois[nome])
             self.assertNotIn(antes[nome], r.stdout)
+
+    def test_pergunta_so_o_que_falta_no_arquivo(self):
+        self.arquivo.write_text(
+            "URL_PUBLICA=https://a.up.railway.app\nBREVO_API_KEY=\nEMAIL_REMETENTE=Mensalize <ana@gmail.com>\n"
+            "CONTROLADOR=Ana Souza\nCONTATO_EMAIL=ana@gmail.com\n",
+            encoding="utf-8",
+        )
+        r, v = self.responder(self.CHAVE)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(v["BREVO_API_KEY"], self.CHAVE)
+        self.assertEqual(v["EMAIL_REMETENTE"], "Mensalize <ana@gmail.com>")
+        self.assertEqual(v["CONTROLADOR"], "Ana Souza")
+        self.assertGreaterEqual(len(v["SECRET_KEY"]), 50)
 
     def test_arquivo_com_as_chaves_fica_fora_do_git(self):
         ignorados = (RAIZ / ".gitignore").read_text(encoding="utf-8").splitlines()

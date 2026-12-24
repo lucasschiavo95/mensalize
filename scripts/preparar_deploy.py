@@ -2,10 +2,10 @@
 
     python scripts/preparar_deploy.py
 
-Faz quatro perguntas, confere as respostas, salva em .env.producao (que o
-.gitignore deixa fora do GitHub) e copia tudo: no Railway, é só abrir Variables >
-Raw Editor e colar. Nada é enviado pela internet. Rodar de novo mantém as chaves
-secretas já sorteadas. Para preencher à mão, use scripts/variaveis_producao.py.
+Lê o .env.producao (que o .gitignore deixa fora do GitHub), pergunta só o que
+faltar nele, sorteia as chaves secretas e copia tudo: no Railway, é só abrir
+Variables > Raw Editor e colar. Nada é enviado pela internet. Para mudar um valor,
+edite o arquivo e rode de novo: o que já está nele é mantido.
 """
 
 import base64
@@ -51,16 +51,38 @@ def email(texto):
     return e
 
 
+def remetente(texto):
+    texto = limpar(texto, "EMAIL_REMETENTE")
+    entre_sinais = re.search(r"<([^<>]*)>$", texto)
+    return f"Mensalize <{email(entre_sinais[1] if entre_sinais else texto)}>"
+
+
+def contato(texto):
+    return email(limpar(texto, "CONTATO_EMAIL"))
+
+
 def controlador(texto):
-    t = " ".join(limpar(texto, "CONTROLADOR").split())
-    nome = re.sub(r"[\d./-]+", " ", re.sub(r"\b(CPF|CNPJ)\b", " ", t, flags=re.I)).strip(" ,:;")
-    digitos = re.sub(r"\D", "", t)
-    if len(nome.split()) < 2 or len(digitos) not in (11, 14):
-        raise ValueError("Escreva nome, sobrenome e o CPF ou CNPJ. Exemplo: Ana Souza, 000.000.000-00")
-    nome = " ".join(nome.replace(",", " ").split())
-    if len(digitos) == 11:
-        return f"{nome}, CPF {digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}"
-    return f"{nome}, CNPJ {digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+    """Nome e, se vier, o CPF ou CNPJ formatado."""
+    t = limpar(texto, "CONTROLADOR")
+    nome = re.sub(r"[\d./-]+", " ", re.sub(r"\b(CPF|CNPJ)\b", " ", t, flags=re.I))
+    nome = " ".join(re.sub(r"[,:;]", " ", nome).split())
+    d = re.sub(r"\D", "", t)
+    if len(nome.split()) < 2 or len(d) not in (0, 11, 14):
+        raise ValueError("Escreva nome e sobrenome, com CPF ou CNPJ se quiser. Exemplo: Ana Souza, 000.000.000-00")
+    if len(d) == 11:
+        return f"{nome}, CPF {d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
+    if len(d) == 14:
+        return f"{nome}, CNPJ {d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+    return nome
+
+
+PERGUNTAS = {
+    "URL_PUBLICA": ("Qual endereço o Railway gerou?", endereco),
+    "EMAIL_REMETENTE": ("Qual e-mail está confirmado como remetente no Brevo?", remetente),
+    "CONTATO_EMAIL": ("Qual e-mail recebe os contatos e os avisos de erro?", contato),
+    "CONTROLADOR": ("Quem é responsável pelo sistema? Nome completo, e CPF ou CNPJ se quiser.", controlador),
+    "BREVO_API_KEY": ("Cole a chave de API do Brevo (começa com xkeysib-):", chave_brevo),
+}
 
 
 def perguntar(pergunta, conferir):
@@ -98,26 +120,27 @@ def copiar(texto):
     return False
 
 
-def chaves_salvas(arquivo):
-    """As chaves sorteadas numa rodada anterior, para não trocar as que já estão em uso."""
+def ler(arquivo):
+    """O que já está preenchido no arquivo."""
     if not arquivo.exists():
         return {}
-    linhas = arquivo.read_text(encoding="utf-8").splitlines()
-    salvas = dict(linha.split("=", 1) for linha in linhas if "=" in linha)
-    return {nome: salvas[nome] for nome in ("SECRET_KEY", "CHAVE_CRIPTOGRAFIA", "ADMIN_URL") if salvas.get(nome)}
+    linhas = [li.strip() for li in arquivo.read_text(encoding="utf-8-sig").splitlines()]
+    pares = [li.split("=", 1) for li in linhas if "=" in li and not li.startswith("#")]
+    return {nome.strip(): limpar(valor) for nome, valor in pares if limpar(valor) and "TROQUE" not in valor}
 
 
 def main(arquivo):
-    print("Vou fazer 4 perguntas. Para colar neste terminal: botão direito do mouse ou Shift + Insert.")
-    v = variaveis | chaves_salvas(arquivo)
-    v["URL_PUBLICA"] = perguntar("1. Qual endereço o Railway gerou?", endereco)
-    remetente = perguntar("2. Qual e-mail está confirmado como remetente no Brevo?", email)
-    v["EMAIL_REMETENTE"] = f"Mensalize <{remetente}>"
-    v["CONTATO_EMAIL"] = remetente
-    v["CONTROLADOR"] = perguntar(
-        "3. Seu nome completo e CPF (ou CNPJ)? Aparecem nos termos de uso, como a LGPD pede.", controlador
-    )
-    v["BREVO_API_KEY"] = perguntar("4. Cole a chave de API do Brevo (começa com xkeysib-):", chave_brevo)
+    salvas = ler(arquivo)
+    v = variaveis | salvas
+    print("Para colar neste terminal: botão direito do mouse ou Shift + Insert.")
+    for nome, (pergunta, conferir) in PERGUNTAS.items():
+        if nome in salvas:
+            try:
+                v[nome] = conferir(salvas[nome])
+                continue
+            except ValueError as e:
+                print(f"\n{nome} no {arquivo.name}: {e}")
+        v[nome] = perguntar(pergunta, conferir)
 
     texto = "\n".join(f"{nome}={valor}" for nome, valor in v.items())
     arquivo.write_text(texto + "\n", encoding="utf-8")
