@@ -18,12 +18,12 @@
   {% endcomment %}
   <nav class="bg-white border-b border-gray-200" aria-label="Menu principal">
     <div class="max-w-5xl mx-auto px-4 py-2 flex items-center gap-x-4 text-sm">
-      <a href="{% url 'dashboard' %}" class="min-w-0 font-semibold py-2 truncate {% if secao == "painel" %}sm:underline sm:underline-offset-8 sm:decoration-2 sm:decoration-marca{% endif %}" {% if secao == "painel" %}aria-current="page"{% endif %}>{{ request.organizacao.nome }}</a>
+      <a href="{% url 'dashboard' %}" class="min-w-0 font-semibold py-2 pointer-coarse:py-3 truncate {% if secao == "painel" %}sm:underline sm:underline-offset-8 sm:decoration-2 sm:decoration-marca{% endif %}" {% if secao == "painel" %}aria-current="page"{% endif %}>{{ request.organizacao.nome }}</a>
       {% for nome, rotulo, url in menu %}
-      <a href="{{ url }}" class="hidden sm:inline py-2 {% if secao == nome %}text-marca font-medium underline underline-offset-8 decoration-2{% else %}text-gray-600 hover:text-black{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+      <a href="{{ url }}" class="hidden sm:inline shrink-0 py-2 pointer-coarse:py-3 {% if secao == nome %}text-marca font-medium underline underline-offset-8 decoration-2{% else %}text-gray-600 hover:text-black{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ rotulo }}</a>
       {% endfor %}
       <form method="post" action="{% url 'logout' %}" class="ml-auto shrink-0">{% csrf_token %}
-        <button class="text-gray-500 hover:text-black py-2 pl-2">Sair</button>
+        <button class="text-gray-500 hover:text-black py-2 pl-3 pointer-coarse:min-h-11">Sair</button>
       </form>
     </div>
   </nav>
@@ -40,8 +40,8 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="max-w-5xl mx-auto px-4 pb-6 flex gap-4 text-xs text-gray-500">
-    <a href="{% url 'termos' %}" class="py-2 hover:text-gray-700">Termos de uso</a>
-    <a href="{% url 'privacidade' %}" class="py-2 hover:text-gray-700">Privacidade</a>
+    <a href="{% url 'termos' %}" class="link-solto hover:text-gray-700">Termos de uso</a>
+    <a href="{% url 'privacidade' %}" class="link-solto hover:text-gray-700">Privacidade</a>
   </footer>
 </body>
 </html>

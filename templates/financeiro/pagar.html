@@ -5,7 +5,7 @@
 <div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm text-center">
   {# Quem paga precisa reconhecer para quem está pagando: o nome do negócio vem primeiro #}
   <div class="flex items-center justify-center gap-2">
-    <span aria-hidden="true" class="flex size-9 items-center justify-center rounded-full bg-marca-claro font-semibold text-marca-texto">{{ c.organizacao.nome|first|upper }}</span>
+    <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-full bg-marca-claro font-semibold text-marca-texto">{{ c.organizacao.nome|first|upper }}</span>
     <p class="font-semibold">{{ c.organizacao.nome }}</p>
   </div>
   <h1 class="text-lg text-gray-700 mt-4">Mensalidade de {{ c.matricula.aluno.nome }}</h1>
@@ -19,10 +19,9 @@
       {% if c.pix_qr_code_base64 %}
         <img src="data:image/png;base64,{{ c.pix_qr_code_base64 }}" alt="QR Code Pix" class="mx-auto mt-3 w-56 h-56">
       {% endif %}
-      <label for="pix" class="block text-sm text-gray-600 mt-3">Ou copie o código (Pix Copia e Cola)</label>
-      <textarea id="pix" readonly class="w-full border border-gray-300 rounded-lg p-2 mt-1 text-xs" rows="3">{{ c.pix_copia_cola }}</textarea>
-      <button type="button" id="copiar" class="w-full bg-marca hover:bg-marca-escuro text-white rounded-lg py-2 mt-2"
-              onclick="navigator.clipboard.writeText(document.getElementById('pix').value).then(() => this.textContent = 'Código copiado!')">
+      <p class="text-sm text-gray-600 mt-3">Ou copie o código (Pix Copia e Cola)</p>
+      <p id="pix" class="select-all break-all border border-gray-300 rounded-lg p-2 mt-1 text-left text-xs">{{ c.pix_copia_cola }}</p>
+      <button type="button" data-copiar="pix" data-copiado="Código copiado!" aria-live="polite" class="w-full principal py-3 mt-2">
         Copiar código Pix
       </button>
       <p class="text-xs text-gray-500 mt-2">Abra o app do seu banco, escolha Pix &gt; Copia e cola (ou leia o QR Code).
@@ -37,10 +36,10 @@
   {% elif c.organizacao.chave_pix %}
     <div class="mt-6 border-t border-gray-200 pt-5">
       <h2 class="font-semibold">Pague com Pix</h2>
-      <label for="pix" class="block text-sm text-gray-600 mt-3">Chave Pix de {{ c.organizacao.nome }}</label>
-      <input id="pix" readonly value="{{ c.organizacao.chave_pix }}" class="w-full border border-gray-300 rounded-lg p-2 mt-1 text-center">
-      <button type="button" id="copiar" class="w-full bg-marca hover:bg-marca-escuro text-white rounded-lg py-2 mt-2"
-              onclick="navigator.clipboard.writeText(document.getElementById('pix').value).then(() => this.textContent = 'Chave copiada!')">
+      <p class="text-sm text-gray-600 mt-3">Chave Pix de {{ c.organizacao.nome }}</p>
+      {# Texto, e não campo: a chave aleatória é comprida e aparece inteira, em duas linhas se precisar #}
+      <p id="pix" class="select-all break-all border border-gray-300 rounded-lg p-2 mt-1">{{ c.organizacao.chave_pix }}</p>
+      <button type="button" data-copiar="pix" data-copiado="Chave copiada!" aria-live="polite" class="w-full principal py-3 mt-2">
         Copiar chave Pix
       </button>
       <p class="text-xs text-gray-500 mt-2">No app do seu banco, escolha Pix, cole a chave e digite o valor: {{ c.valor_centavos|reais }}. Confira o nome de quem recebe antes de confirmar.</p>

@@ -17,7 +17,7 @@
     </div>
     {% endif %}
     <div class="flex gap-3 items-center">
-      <button name="acao" value="previa" class="{% if linhas %}acao{% else %}bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2{% endif %}">Ver prévia</button>
+      <button name="acao" value="previa" class="{% if linhas %}acao{% else %}principal px-4 py-2{% endif %}">Ver prévia</button>
       <a href="{% url 'alunos_lista' %}" class="acao-discreta">Cancelar</a>
     </div>
 
@@ -48,7 +48,7 @@
       {% endif %}{% endfor %}
       {% if entram %}
         <input type="hidden" name="conferido" value="{{ conferido }}">
-        <button name="acao" value="importar" class="mt-4 w-full sm:w-auto bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2">Importar {{ entram }} aluno{{ entram|pluralize }}</button>
+        <button name="acao" value="importar" class="mt-4 w-full sm:w-auto principal px-4 py-2">Importar {{ entram }} aluno{{ entram|pluralize }}</button>
       {% endif %}
     </section>
     {% endif %}

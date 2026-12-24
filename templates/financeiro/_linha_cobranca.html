@@ -1,30 +1,29 @@
 {% load dinheiro %}
 {% comment %}
 contexto="aluno": na página do aluno, a 1ª coluna mostra o mês e o plano em vez do nome.
-No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo com a largura toda.
+No celular e em tablet pequeno a linha vira um cartão (flex): nome e valor em cima, botões embaixo com a largura toda.
 {% endcomment %}
-<tr id="cobranca-{{ c.pk }}" class="flex flex-wrap sm:table-row align-top sm:align-middle">
+<tr id="cobranca-{{ c.pk }}" class="flex flex-wrap md:table-row align-top md:align-middle">
   <td class="p-3 flex-1 min-w-0">
     {% if contexto == "aluno" %}
-      <span class="font-medium sm:font-normal">{{ c.competencia|date:"m/Y" }}</span>
+      <span class="font-medium md:font-normal">{{ c.competencia|date:"m/Y" }}</span>
       <span class="block text-xs text-gray-500">{{ c.matricula.plano }}</span>
     {% else %}
-      <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}" class="font-medium sm:font-normal hover:underline">{{ c.matricula.aluno }}</a>
+      <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}" class="-my-3 inline-block py-3 font-medium md:font-normal hover:underline">{{ c.matricula.aluno }}</a>
     {% endif %}
-    <span class="block sm:hidden text-xs text-gray-500 mt-0.5">Vence {{ c.vencimento|date:"d/m" }}</span>
-    <span class="block sm:hidden text-xs">{% include "financeiro/_status_cobranca.html" %}</span>
+    <span class="block md:hidden text-xs text-gray-500 mt-0.5">{% if c.vencida %}Venceu{% else %}Vence{% endif %} {{ c.vencimento|date:"d/m" }} · {% include "financeiro/_status_cobranca.html" %}</span>
     {% with ultimo=c.ultimo_lembrete_em %}{% if ultimo %}<span class="block text-xs text-gray-500 mt-0.5">Lembrete enviado {{ ultimo|date:"d/m" }}</span>{% endif %}{% endwith %}
     {% if c.pago_em_dobro_em %}<span class="block text-xs text-red-700 mt-1">Paga duas vezes: também por Pix em {{ c.pago_em_dobro_em|date:"d/m" }}. Devolva um dos valores.</span>{% endif %}
     {% if aviso %}<span class="block text-xs text-red-700 mt-1">{{ aviso }}</span>{% endif %}
   </td>
-  <td class="p-3 hidden sm:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
-  <td class="p-3 whitespace-nowrap font-medium sm:font-normal">{{ c.valor_centavos|reais }}</td>
-  <td class="p-3 hidden sm:table-cell">{% include "financeiro/_status_cobranca.html" %}</td>
-  <td class="w-full sm:w-auto sm:p-3 sm:text-right sm:whitespace-nowrap">
+  <td class="p-3 hidden md:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
+  <td class="p-3 whitespace-nowrap font-medium md:font-normal">{{ c.valor_centavos|reais }}</td>
+  <td class="p-3 hidden md:table-cell">{% include "financeiro/_status_cobranca.html" %}</td>
+  <td class="w-full md:w-auto md:p-3 md:text-right md:whitespace-nowrap">
     {% if c.status == "pendente" and passo == "editar" %}
-    <form hx-post="{% url 'cobranca_editar' c.pk %}" hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" class="px-3 pb-3 text-left sm:ml-auto sm:w-80 sm:p-0 sm:whitespace-normal">
+    <form hx-post="{% url 'cobranca_editar' c.pk %}" hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML" class="px-3 pb-3 text-left md:ml-auto md:w-80 md:p-0 md:whitespace-normal">
       <input type="hidden" name="contexto" value="{{ contexto }}">
-      <div class="grid grid-cols-2 items-end gap-3">{{ form.as_div }}</div>
+      <div class="grid min-[375px]:grid-cols-2 items-end gap-x-3">{{ form.as_div }}</div>
       {% if c.gateway_id %}<p class="mb-3 text-xs text-gray-600">Se o valor mudar, o Pix antigo deixa de funcionar e o link passa a mostrar um novo.</p>{% endif %}
       <button class="acao">Salvar</button>
       <button type="button" class="acao-discreta" hx-get="{% url 'cobranca_linha' c.pk %}?contexto={{ contexto }}"
@@ -34,14 +33,14 @@ No celular a linha vira um cartão (flex): nome e valor em cima, botões embaixo
               hx-confirm="Cancelar a cobrança de {{ c.valor_centavos|reais }} ({{ c.competencia|date:'m/Y' }})?{% if c.gateway_id %} O Pix dela deixa de funcionar.{% endif %}">Cancelar cobrança</button>
     </form>
     {% elif c.status != "paga" or c.baixa_manual %}
-    <div class="flex flex-wrap items-center gap-2 px-3 pb-3 sm:justify-end sm:p-0{% if passo != "forma" %} sm:flex-nowrap{% endif %}">
+    <div class="flex flex-wrap items-center gap-2 px-3 pb-3 md:justify-end md:p-0{% if passo != "forma" %} md:flex-nowrap{% endif %}">
     {% if c.status == "pendente" and passo == "forma" %}
       {# Segundo passo do "Dar baixa": quando e como o dinheiro chegou. O Pix pelo Mercado Pago dá baixa sozinho. #}
-      <span class="flex w-full items-center gap-2 sm:justify-end">
+      <span class="flex w-full items-center gap-2 md:justify-end">
         <label for="recebido-{{ c.pk }}" class="text-sm text-gray-700">Recebeu em</label>
-        <input type="date" id="recebido-{{ c.pk }}" name="recebido_em" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" class="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+        <input type="date" id="recebido-{{ c.pk }}" name="recebido_em" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" class="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-base md:text-sm pointer-coarse:min-h-11">
       </span>
-      <span id="forma-{{ c.pk }}" class="w-full text-sm text-gray-700 sm:w-auto">Recebeu como?</span>
+      <span id="forma-{{ c.pk }}" class="w-full text-sm text-gray-700 md:w-auto">Recebeu como?</span>
       <button class="acao" autofocus aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro", "contexto": "{{ contexto }}"}'
               hx-include="#recebido-{{ c.pk }}" hx-target="#cobranca-{{ c.pk }}" hx-swap="outerHTML">Dinheiro</button>
       <button class="acao" aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "transferencia", "contexto": "{{ contexto }}"}'

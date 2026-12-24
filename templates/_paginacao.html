@@ -3,11 +3,11 @@
 {% if pagina.paginator.num_pages > 1 %}
 <nav class="flex items-center justify-between gap-2 mt-3 text-sm" aria-label="Paginação">
   {% if pagina.has_previous %}
-    <a href="{% querystring pagina=pagina.previous_page_number %}{{ ancora }}" rel="prev" class="px-3 py-1.5 rounded-lg bg-white shadow-sm hover:bg-gray-50">‹ Anterior</a>
+    <a href="{% querystring pagina=pagina.previous_page_number %}{{ ancora }}" rel="prev" class="inline-flex min-h-8 items-center px-3 rounded-lg bg-white shadow-sm hover:bg-gray-50 pointer-coarse:min-h-11">‹ Anterior</a>
   {% else %}<span class="px-3 py-1.5 invisible" aria-hidden="true">‹ Anterior</span>{% endif %}
   <span class="text-gray-500 text-center">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}<span class="hidden sm:inline"> · {{ pagina.paginator.count }} {{ itens }}</span></span>
   {% if pagina.has_next %}
-    <a href="{% querystring pagina=pagina.next_page_number %}{{ ancora }}" rel="next" class="px-3 py-1.5 rounded-lg bg-white shadow-sm hover:bg-gray-50">Próxima ›</a>
+    <a href="{% querystring pagina=pagina.next_page_number %}{{ ancora }}" rel="next" class="inline-flex min-h-8 items-center px-3 rounded-lg bg-white shadow-sm hover:bg-gray-50 pointer-coarse:min-h-11">Próxima ›</a>
   {% else %}<span class="px-3 py-1.5 invisible" aria-hidden="true">Próxima ›</span>{% endif %}
 </nav>
 {% endif %}

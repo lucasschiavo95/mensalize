@@ -2,9 +2,9 @@
 {% load static %}
 {% block title %}Mensalize · mensalidades cobradas no automático{% endblock %}
 {% block content %}
-<header class="flex items-center justify-between mb-12">
+<header class="flex items-center justify-between mb-8 sm:mb-12">
   <span class="flex items-center gap-2 text-lg font-semibold"><img src="{% static 'img/logo.svg' %}" width="28" height="28" alt="">Mensalize</span>
-  <a href="{% url 'login' %}" class="text-sm text-gray-600 hover:text-black">Entrar</a>
+  <a href="{% url 'login' %}" class="link-solto px-2 -mr-2 text-sm text-gray-600 hover:text-black">Entrar</a>
 </header>
 
 <section class="text-center max-w-2xl mx-auto">
@@ -14,14 +14,18 @@
     manda o link do Pix e dá baixa sozinho quando o pagamento cai.
   </p>
   <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-    <a href="{% url 'cadastro' %}" class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
+    <a href="{% url 'cadastro' %}" class="principal px-6 py-3 font-medium">Criar conta</a>
     <a href="{% url 'login' %}" class="border border-gray-300 bg-white rounded-lg px-6 py-3">Já tenho conta</a>
   </div>
 </section>
 
-<img src="{% static 'img/painel.png' %}" width="1200" height="806"
-     alt="Painel do Mensalize com o resumo do mês, cobranças em atraso e próximos vencimentos"
-     class="mt-14 w-full h-auto rounded-xl shadow-lg border border-gray-200">
+{# No celular, a tela do celular: a do computador, encolhida, fica ilegível #}
+<picture>
+  <source media="(max-width: 639px)" srcset="{% static 'img/painel-celular.png' %}" width="390" height="640">
+  <img src="{% static 'img/painel.png' %}" width="1200" height="806"
+       alt="Painel do Mensalize com o resumo do mês e as cobranças em atraso"
+       class="mx-auto mt-10 sm:mt-14 w-full max-w-sm sm:max-w-none h-auto rounded-xl shadow-lg border border-gray-200">
+</picture>
 
 <section class="mt-20">
   <h2 class="text-2xl font-semibold text-center mb-8">Como funciona</h2>
@@ -63,21 +67,21 @@
 <section class="mt-20 max-w-2xl mx-auto">
   <h2 class="text-2xl font-semibold text-center mb-6">Perguntas frequentes</h2>
   <div class="space-y-3">
-    <details class="bg-white p-4 rounded-xl shadow-sm">
-      <summary class="font-medium cursor-pointer">O dinheiro passa pelo Mensalize?</summary>
-      <p class="text-sm text-gray-600 mt-2">Não. O Pix vai direto para a sua conta do Mercado Pago ou para a sua chave Pix.</p>
+    <details class="bg-white rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer p-4">O dinheiro passa pelo Mensalize?</summary>
+      <p class="text-sm text-gray-600 px-4 pb-4">Não. O Pix vai direto para a sua conta do Mercado Pago ou para a sua chave Pix.</p>
     </details>
-    <details class="bg-white p-4 rounded-xl shadow-sm">
-      <summary class="font-medium cursor-pointer">Preciso ter conta no Mercado Pago?</summary>
-      <p class="text-sm text-gray-600 mt-2">Só para o Pix com baixa automática. Sem ela, você cadastra a sua chave Pix, que vai junto na cobrança, e dá baixa quando receber.</p>
+    <details class="bg-white rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer p-4">Preciso ter conta no Mercado Pago?</summary>
+      <p class="text-sm text-gray-600 px-4 pb-4">Só para o Pix com baixa automática. Sem ela, você cadastra a sua chave Pix, que vai junto na cobrança, e dá baixa quando receber.</p>
     </details>
-    <details class="bg-white p-4 rounded-xl shadow-sm">
-      <summary class="font-medium cursor-pointer">Tem tarifa no Pix?</summary>
-      <p class="text-sm text-gray-600 mt-2">Quem cobra a tarifa do Pix recebido é o Mercado Pago, conforme o seu contrato com ele. Confira no app do Mercado Pago.</p>
+    <details class="bg-white rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer p-4">Tem tarifa no Pix?</summary>
+      <p class="text-sm text-gray-600 px-4 pb-4">Quem cobra a tarifa do Pix recebido é o Mercado Pago, conforme o seu contrato com ele. Confira no app do Mercado Pago.</p>
     </details>
-    <details class="bg-white p-4 rounded-xl shadow-sm">
-      <summary class="font-medium cursor-pointer">E os dados dos meus alunos?</summary>
-      <p class="text-sm text-gray-600 mt-2">Cada negócio só enxerga os próprios dados, o acesso é por conexão segura e nada é usado para propaganda. Veja a <a href="{% url 'privacidade' %}" class="underline">política de privacidade</a>.</p>
+    <details class="bg-white rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer p-4">E os dados dos meus alunos?</summary>
+      <p class="text-sm text-gray-600 px-4 pb-4">Cada negócio só enxerga os próprios dados, o acesso é por conexão segura e nada é usado para propaganda. Veja a <a href="{% url 'privacidade' %}" class="underline">política de privacidade</a>.</p>
     </details>
   </div>
 </section>
@@ -85,6 +89,6 @@
 <section class="mt-20 mb-8 text-center bg-white rounded-xl shadow-sm p-8">
   <h2 class="text-2xl font-semibold">Comece agora</h2>
   <p class="text-gray-600 mt-2">Cadastre seus alunos em poucos minutos.</p>
-  <a href="{% url 'cadastro' %}" class="inline-block mt-6 bg-marca hover:bg-marca-escuro text-white rounded-lg px-6 py-3 font-medium">Criar conta</a>
+  <a href="{% url 'cadastro' %}" class="mt-6 principal px-6 py-3 font-medium">Criar conta</a>
 </section>
 {% endblock %}

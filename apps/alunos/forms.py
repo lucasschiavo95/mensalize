@@ -48,6 +48,19 @@ class AlunoForm(forms.ModelForm):
         for campo in ("telefone", "responsavel_telefone"):  # cadastros antigos, só com dígitos
             self.initial[campo] = telefone.formatar(self.initial.get(campo, ""))
 
+    @property
+    def campos_aluno(self):
+        return [self[c] for c in ("nome", "telefone", "email")]
+
+    @property
+    def campos_responsavel(self):
+        return [self[c] for c in ("responsavel_nome", "responsavel_telefone", "responsavel_email")]
+
+    @property
+    def abrir_responsavel(self):
+        """Com algo preenchido ou com erro, os campos do responsável já aparecem abertos."""
+        return any(campo.value() or campo.errors for campo in self.campos_responsavel)
+
     def _limpar_telefone(self, campo):
         valor = self.cleaned_data.get(campo, "")
         if not valor:

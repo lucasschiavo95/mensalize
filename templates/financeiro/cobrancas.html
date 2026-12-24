@@ -2,20 +2,20 @@
 {% block content %}
 <h1 class="text-2xl font-semibold mb-4">Cobranças</h1>
 <div class="flex flex-wrap gap-2 mb-4 text-sm">
-  <a href="?" class="px-3 py-1 rounded-full {% if not status %}bg-marca hover:bg-marca-escuro text-white{% else %}bg-white{% endif %}" {% if not status %}aria-current="page"{% endif %}>Todas</a>
-  <a href="?status=pendente" class="px-3 py-1 rounded-full {% if status == 'pendente' %}bg-marca hover:bg-marca-escuro text-white{% else %}bg-white{% endif %}" {% if status == 'pendente' %}aria-current="page"{% endif %}>Pendentes</a>
-  <a href="?status=vencidas" class="px-3 py-1 rounded-full {% if status == 'vencidas' %}bg-marca hover:bg-marca-escuro text-white{% else %}bg-white{% endif %}" {% if status == 'vencidas' %}aria-current="page"{% endif %}>Vencidas</a>
-  <a href="?status=paga" class="px-3 py-1 rounded-full {% if status == 'paga' %}bg-marca hover:bg-marca-escuro text-white{% else %}bg-white{% endif %}" {% if status == 'paga' %}aria-current="page"{% endif %}>Pagas</a>
-  <a href="?status=cancelada" class="px-3 py-1 rounded-full {% if status == 'cancelada' %}bg-marca hover:bg-marca-escuro text-white{% else %}bg-white{% endif %}" {% if status == 'cancelada' %}aria-current="page"{% endif %}>Canceladas</a>
+  <a href="?" class="filtro" {% if not status %}aria-current="page"{% endif %}>Todas</a>
+  <a href="?status=pendente" class="filtro" {% if status == 'pendente' %}aria-current="page"{% endif %}>Pendentes</a>
+  <a href="?status=vencidas" class="filtro" {% if status == 'vencidas' %}aria-current="page"{% endif %}>Vencidas</a>
+  <a href="?status=paga" class="filtro" {% if status == 'paga' %}aria-current="page"{% endif %}>Pagas</a>
+  <a href="?status=cancelada" class="filtro" {% if status == 'cancelada' %}aria-current="page"{% endif %}>Canceladas</a>
 </div>
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
 <table class="w-full text-sm">
-  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de sm #}
-  <thead class="hidden sm:table-header-group text-left text-gray-500"><tr>
+  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de md #}
+  <thead class="hidden md:table-header-group text-left text-gray-500"><tr>
     <th class="p-3">Aluno</th>
-    <th class="p-3 hidden sm:table-cell">Vencimento</th>
+    <th class="p-3">Vencimento</th>
     <th class="p-3">Valor</th>
-    <th class="p-3 hidden sm:table-cell">Status</th>
+    <th class="p-3">Status</th>
     <th class="p-3"><span class="sr-only">Ações</span></th>
   </tr></thead>
   <tbody class="divide-y divide-gray-200">

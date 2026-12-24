@@ -4,7 +4,7 @@
   <h1 class="text-2xl font-semibold">Alunos</h1>
   <div class="flex items-center gap-2">
     <a href="{% url 'alunos_importar' %}" class="acao">Importar lista</a>
-    <a href="{% url 'aluno_novo' %}" class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm">Novo aluno</a>
+    <a href="{% url 'aluno_novo' %}" class="principal px-4 py-2 text-sm">Novo aluno</a>
   </div>
 </div>
 {% if importacao_recente.restantes %}
@@ -17,7 +17,7 @@
 </div>
 {% endif %}
 <input type="search" name="q" value="{{ busca }}" placeholder="Buscar por nome…"
-       class="w-full border border-gray-300 rounded-lg px-3 py-2 mb-4"
+       class="w-full border border-gray-300 rounded-lg px-3 py-2 mb-4 pointer-coarse:min-h-11"
        hx-get="{% url 'alunos_lista' %}" hx-trigger="input changed delay:300ms, search" hx-target="#tabela">
 <div id="tabela">{% include "alunos/_tabela.html" %}</div>
 {% endblock %}

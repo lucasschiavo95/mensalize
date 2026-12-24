@@ -158,7 +158,7 @@ class ListaDeAlunosTest(Base):
         self.aluno("Caio")
         self.aluno("Duda", ativo=False)
         resp = self.client.get(reverse("alunos_lista"))
-        self.assertContains(resp, "Atrasado R$ 150,00")
+        self.assertContains(resp, "Atrasado</span> R$ 150,00")
         self.assertContains(resp, "Em dia")
         self.assertContains(resp, "Matricular")  # Caio, sem matrícula
         self.assertContains(resp, "Inativo")
@@ -225,6 +225,20 @@ class FormulariosTest(Base):
         self.assertContains(self.client.get(reverse("plano_editar", args=[plano.pk])), 'name="ativo"')
         self.client.post(reverse("aluno_novo"), {"nome": "Bia"})
         self.assertTrue(Aluno.objects.get(nome="Bia").ativo)
+
+    def test_responsavel_recolhido_so_quando_vazio(self):
+        aberto = '<details class="group mb-3 rounded-lg border border-gray-200" open>'
+        aluno = self.aluno()
+        novo = self.client.get(reverse("aluno_novo"))
+        self.assertNotContains(novo, aberto)
+        for campo in novo.context["form"].fields:  # recolhido, mas nenhum campo some da página
+            self.assertContains(novo, f'name="{campo}"')
+        Aluno.objects.filter(pk=aluno.pk).update(responsavel_nome="Rita")
+        self.assertContains(self.client.get(reverse("aluno_editar", args=[aluno.pk])), aberto)
+        # O erro não pode ficar escondido
+        com_erro = self.client.post(reverse("aluno_novo"), {"nome": "Bia", "responsavel_telefone": "123"})
+        self.assertContains(com_erro, aberto)
+        self.assertContains(com_erro, "Digite o telefone com DDD")
 
     def test_cancelar_volta_para_onde_veio(self):
         aluno = self.aluno()

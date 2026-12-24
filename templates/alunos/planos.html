@@ -6,9 +6,9 @@
   <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200 self-start">
     {% for p in planos %}
     <li class="p-3 flex justify-between gap-3 text-sm {% if not p.ativo %}text-gray-500{% endif %}">
-      <span>
-        {{ p.nome }}
-        {% if not p.ativo %}<span class="ml-1 text-xs bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}
+      <span class="min-w-0 break-words">
+        <span class="mr-1">{{ p.nome }}</span>
+        {% if not p.ativo %}<span class="text-xs bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}
         <span class="block text-xs text-gray-500">{{ p.matriculas_ativas }} matrícula{{ p.matriculas_ativas|pluralize }} ativa{{ p.matriculas_ativas|pluralize }}</span>
       </span>
       <span class="flex gap-3 items-center whitespace-nowrap">
@@ -21,7 +21,7 @@
   <form method="post" class="bg-white p-4 rounded-xl shadow-sm">{% csrf_token %}
     <h2 class="font-semibold mb-2">Novo plano</h2>
     {{ form.as_div }}
-    <button class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm">Criar</button>
+    <button class="principal px-4 py-2 text-sm">Criar</button>
   </form>
 </div>
 {% endblock %}

@@ -8,9 +8,9 @@
   {% endif %}
   <form method="post">{% csrf_token %}
     {{ form.as_div }}
-    <button class="w-full bg-marca hover:bg-marca-escuro text-white rounded-lg py-2">Entrar</button>
+    <button class="w-full principal py-2">Entrar</button>
   </form>
-  <p class="text-sm mt-4 text-center"><a class="underline text-gray-600" href="{% url 'password_reset' %}">Esqueci minha senha</a></p>
-  <p class="text-sm mt-2 text-center">Não tem conta? <a class="underline" href="{% url 'cadastro' %}">Cadastre-se</a></p>
+  <p class="text-sm mt-2 text-center"><a class="link-solto underline text-gray-600" href="{% url 'password_reset' %}">Esqueci minha senha</a></p>
+  <p class="text-sm text-center">Não tem conta? <a class="link-solto underline" href="{% url 'cadastro' %}">Cadastre-se</a></p>
 </div>
 {% endblock %}

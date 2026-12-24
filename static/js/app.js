@@ -47,3 +47,22 @@ document.addEventListener("keydown", (evento) => {
 // Voltar para a página pelo botão do navegador pode trazê-la da memória, ainda marcada como
 // "enviando": libera de novo.
 window.addEventListener("pageshow", liberarFormularios);
+
+// Botão "Copiar" (data-copiar="id do texto"). O navegador de dentro do WhatsApp e os mais
+// antigos podem recusar a área de transferência: aí tenta do jeito antigo e, se nem assim,
+// deixa o texto selecionado e diz o que fazer.
+document.addEventListener("click", async (evento) => {
+  const botao = evento.target.closest("[data-copiar]");
+  if (!botao) return;
+  const alvo = document.getElementById(botao.dataset.copiar);
+  botao.dataset.rotulo ||= botao.textContent;
+  let copiou = true;
+  try {
+    await navigator.clipboard.writeText(alvo.textContent.trim());
+  } catch {
+    getSelection().selectAllChildren(alvo);
+    copiou = document.execCommand("copy");
+  }
+  botao.textContent = copiou ? botao.dataset.copiado : "Segure o dedo no texto acima e toque em Copiar";
+  if (copiou) setTimeout(() => (botao.textContent = botao.dataset.rotulo), 4000);
+});

@@ -127,7 +127,9 @@ class NaCobrancaTest(Base):
         self.assertNotContains(self.client.get(url), "Copiar chave Pix")
         self.com_chave()
         resp = self.client.get(url)
-        self.assertContains(resp, f'value="{self.CHAVE}"')
+        # Em texto, e não num campo, que cortaria a chave aleatória (36 letras) no celular
+        self.assertContains(resp, f">{self.CHAVE}</p>")
+        self.assertContains(resp, 'data-copiar="pix"')
         self.assertContains(resp, "Copiar chave Pix")
         Cobranca.objects.update(status="paga")
         self.assertNotContains(self.client.get(url), self.CHAVE)

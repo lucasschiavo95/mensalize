@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load dinheiro telefone %}
 {% block content %}
-<div class="flex items-center justify-between mb-1">
-  <h1 class="text-2xl font-semibold">{{ aluno.nome }}{% if not aluno.ativo %} <span class="align-middle text-xs font-normal bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}</h1>
-  <a href="{% url 'aluno_editar' aluno.pk %}" class="acao">Editar</a>
+<div class="flex items-start justify-between gap-3 mb-1">
+  <h1 class="min-w-0 break-words text-2xl font-semibold">{{ aluno.nome }}{% if not aluno.ativo %} <span class="align-middle text-xs font-normal bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}</h1>
+  <a href="{% url 'aluno_editar' aluno.pk %}" class="acao shrink-0">Editar</a>
 </div>
-<p class="text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|telefone|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
+<p class="break-words text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|telefone|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
 
 {# No celular, em linhas como no painel: lado a lado, valores acima de mil não cabem #}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mb-6">
@@ -52,7 +52,7 @@
     </summary>
     <form method="post" class="px-4 pb-4">{% csrf_token %}
       {{ form.as_div }}
-      <button class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2 text-sm">Matricular</button>
+      <button class="principal px-4 py-2 text-sm">Matricular</button>
     </form>
   </details>
 </div>
@@ -60,12 +60,12 @@
 <h2 id="historico" class="font-semibold mb-2 scroll-mt-4">Histórico de cobranças</h2>
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
 <table class="w-full text-sm">
-  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de sm #}
-  <thead class="hidden sm:table-header-group text-left text-gray-500"><tr>
+  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de md #}
+  <thead class="hidden md:table-header-group text-left text-gray-500"><tr>
     <th class="p-3">Mês</th>
-    <th class="p-3 hidden sm:table-cell">Vencimento</th>
+    <th class="p-3">Vencimento</th>
     <th class="p-3">Valor</th>
-    <th class="p-3 hidden sm:table-cell">Status</th>
+    <th class="p-3">Status</th>
     <th class="p-3"><span class="sr-only">Ações</span></th>
   </tr></thead>
   <tbody class="divide-y divide-gray-200">

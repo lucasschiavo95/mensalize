@@ -41,15 +41,15 @@
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
   <section>
-    <div class="flex items-baseline justify-between mb-2">
+    <div class="flex min-h-11 items-center justify-between">
       <h2 class="font-semibold">Em atraso</h2>
-      {% if vencidas %}<a href="{% url 'cobrancas_lista' %}?status=vencidas" class="text-sm underline py-1">Ver todas</a>{% endif %}
+      {% if vencidas %}<a href="{% url 'cobrancas_lista' %}?status=vencidas" class="link-solto text-sm underline">Ver todas</a>{% endif %}
     </div>
     <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
       {% for c in vencidas %}
       <li class="flex items-center gap-2 pr-3 text-sm min-w-0">
-        {# No celular o valor desce para baixo do nome, para caber o botão do WhatsApp #}
-        <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}#historico" class="flex min-w-0 flex-1 flex-col p-3 hover:bg-gray-50 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+        {# Fora do computador o valor desce para baixo do nome, para caber o botão do WhatsApp #}
+        <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}#historico" class="flex min-w-0 flex-1 flex-col p-3 hover:bg-gray-50 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
           <span class="truncate">{{ c.matricula.aluno }}</span>
           <span class="whitespace-nowrap text-gray-600">{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span>
         </a>
@@ -59,9 +59,9 @@
     </ul>
   </section>
   <section>
-    <div class="flex items-baseline justify-between mb-2">
+    <div class="flex min-h-11 items-center justify-between">
       <h2 class="font-semibold">Próximos vencimentos</h2>
-      {% if proximas %}<a href="{% url 'cobrancas_lista' %}?status=pendente" class="text-sm underline py-1">Ver todas</a>{% endif %}
+      {% if proximas %}<a href="{% url 'cobrancas_lista' %}?status=pendente" class="link-solto text-sm underline">Ver todas</a>{% endif %}
     </div>
     <ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
       {% for c in proximas %}

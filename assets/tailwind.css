@@ -35,6 +35,15 @@ form textarea {
   padding: 0.5rem 0.75rem;
   margin-top: 0.25rem;
 }
+/* Toque: campo alto e letra de 16px (com menos, o iPhone dá zoom na página ao tocar nele) */
+@media (pointer: coarse) {
+  form input:not([type=checkbox]),
+  form select,
+  form textarea {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+}
 /* Indicador de foco bem visível. O :focus-within cobre o campo de data, em que o
    Tab entra direto no dia/mês/ano e o :focus não marca o campo inteiro. */
 form input:focus,
@@ -97,17 +106,28 @@ form label > input[type=checkbox] {
   @apply underline;
 }
 
-/* Botões de ação pequenos (cobranças, matrículas, planos). Altura mínima de 36px:
-   dá para acertar com o dedo no celular sem tocar no botão do lado. */
+/* Botões. No mouse, 36px de altura bastam; em tela de toque (pointer-coarse) são 44px,
+   para acertar com o dedo sem tocar no botão do lado. */
 @layer components {
+  .principal {
+    @apply inline-flex items-center justify-center rounded-lg bg-marca text-center text-white hover:bg-marca-escuro pointer-coarse:min-h-11;
+  }
+  /* Filtros em pílula; o atual é marcado pelo aria-current */
+  .filtro {
+    @apply inline-flex min-h-8 items-center rounded-full bg-white px-3 aria-[current]:bg-marca aria-[current]:text-white pointer-coarse:min-h-11 pointer-coarse:px-4;
+  }
+  /* Link solto (rodapé, "Ver todas"): área de toque maior sem mudar o texto */
+  .link-solto {
+    @apply inline-flex items-center py-2 pointer-coarse:min-h-11;
+  }
   .acao {
-    @apply inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50;
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 pointer-coarse:min-h-11;
   }
   .acao-perigo {
-    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-red-700 hover:bg-red-50;
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-red-700 hover:bg-red-50 pointer-coarse:min-h-11;
   }
   .acao-discreta {
-    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700;
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700 pointer-coarse:min-h-11;
   }
 }
 

@@ -146,7 +146,7 @@ class SemScriptsDeForaTest(TestCase):
         from django.contrib.staticfiles import finders
 
         css = Path(finders.find("css/app.css")).read_text(encoding="utf-8")
-        for classe in (".bg-gray-50", ".sm\\:table-cell", ".text-red-700", ".errorlist"):
+        for classe in (".bg-gray-50", ".md\\:table-cell", ".text-red-700", ".errorlist"):
             self.assertIn(classe, css)
 
     @override_settings(WHITENOISE_USE_FINDERS=True)

@@ -8,7 +8,7 @@
     </span>
     <span class="text-sm whitespace-nowrap text-right">
       {% if not a.ativo %}<span class="text-gray-500">Inativo</span>
-      {% elif a.atrasado %}<span class="text-red-700">Atrasado {{ a.atrasado|reais }}</span>
+      {% elif a.atrasado %}<span class="text-red-700"><span class="block sm:inline">Atrasado</span> {{ a.atrasado|reais }}</span>
       {% elif a.ativas %}<span class="text-green-700">Em dia</span>
       {% else %}<span class="text-amber-700">Matricular</span>{% endif %}
     </span>

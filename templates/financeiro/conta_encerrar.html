@@ -11,7 +11,7 @@
       <input type="password" name="senha" id="id_senha" autocomplete="current-password" required{% if erro %} aria-invalid="true" aria-describedby="id_senha_error" autofocus{% endif %}>
     </div>
     <div class="flex flex-wrap gap-3 items-center">
-      <button class="bg-red-700 hover:bg-red-800 text-white rounded-lg px-4 py-2">Apagar tudo e encerrar</button>
+      <button class="bg-red-700 hover:bg-red-800 text-white rounded-lg px-4 py-2 pointer-coarse:min-h-11">Apagar tudo e encerrar</button>
       <a href="{% url 'configuracoes' %}" class="acao-discreta">Voltar</a>
     </div>
   </form>

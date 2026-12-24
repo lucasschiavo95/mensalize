@@ -8,7 +8,7 @@
   {% if aluno.ativo %}<p class="text-sm text-gray-600 mb-4">Só saiu do negócio? Prefira <a class="underline text-gray-900" href="{% url 'aluno_editar' aluno.pk %}">desativar o cadastro</a>: para de cobrar e guarda o histórico.</p>{% endif %}
   <form method="post">{% csrf_token %}
     <div class="flex flex-wrap gap-3 items-center">
-      <button class="bg-red-700 hover:bg-red-800 text-white rounded-lg px-4 py-2">Excluir de vez</button>
+      <button class="bg-red-700 hover:bg-red-800 text-white rounded-lg px-4 py-2 pointer-coarse:min-h-11">Excluir de vez</button>
       <a href="{% url 'aluno_detalhe' aluno.pk %}" class="acao-discreta">Voltar</a>
     </div>
   </form>

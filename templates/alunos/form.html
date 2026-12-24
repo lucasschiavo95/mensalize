@@ -4,7 +4,17 @@
   <h1 class="text-xl font-semibold {% if aluno %}mb-4{% else %}mb-1{% endif %}">{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %}</h1>
   {% if not aluno %}<p class="text-sm text-gray-600 mb-4">Tem muitos alunos? <a href="{% url 'alunos_importar' %}" class="underline text-gray-900">Importe uma lista</a>.</p>{% endif %}
   <form method="post">{% csrf_token %}
-    {{ form.as_div }}
+    {{ form.non_field_errors }}
+    {% for campo in form.campos_aluno %}<div>{{ campo.as_field_group }}</div>{% endfor %}
+    {# Recolhido: a maioria cadastra só o aluno, e no celular o plano fica mais perto #}
+    <details class="group mb-3 rounded-lg border border-gray-200" {% if form.abrir_responsavel %}open{% endif %}>
+      <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm">
+        <span>Outra pessoa paga? <span class="text-gray-500">(responsável)</span></span>
+        <span class="whitespace-nowrap text-gray-500 group-open:hidden" aria-hidden="true">Abrir +</span>
+      </summary>
+      <div class="px-3 pt-1">{% for campo in form.campos_responsavel %}<div>{{ campo.as_field_group }}</div>{% endfor %}</div>
+    </details>
+    {% if form.ativo %}<div>{{ form.ativo.as_field_group }}</div>{% endif %}
     {% if matricula_form %}
     <div class="mt-6 border-t border-gray-200 pt-5">
       <fieldset>
@@ -15,7 +25,7 @@
     </div>
     {% endif %}
     <div class="flex gap-3 items-center">
-      <button class="bg-marca hover:bg-marca-escuro text-white rounded-lg px-4 py-2">Salvar</button>
+      <button class="principal px-4 py-2">Salvar</button>
       <a href="{% if aluno %}{% url 'aluno_detalhe' aluno.pk %}{% else %}{% url 'alunos_lista' %}{% endif %}" class="acao-discreta">Cancelar</a>
     </div>
   </form>
