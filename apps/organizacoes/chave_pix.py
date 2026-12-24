@@ -20,7 +20,7 @@ def _digito(valores, pesos) -> int:
     return 0 if resto < 2 else 11 - resto
 
 
-def _cpf(texto) -> bool:
+def cpf_valido(texto) -> bool:
     if not re.fullmatch(r"[0-9]{11}", texto) or len(set(texto)) == 1:
         return False
     n = [int(c) for c in texto]
@@ -53,7 +53,7 @@ def tipo(chave: str) -> str:
     if ALEATORIA.fullmatch(chave):
         return "chave aleatória"
     sem_sinais = re.sub(r"[ ./-]", "", chave)
-    if _cpf(sem_sinais):
+    if cpf_valido(sem_sinais):
         return "CPF"
     if _cnpj(sem_sinais):
         return "CNPJ"

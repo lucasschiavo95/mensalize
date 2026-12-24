@@ -103,6 +103,84 @@ class LerListaTest(TestCase):
         self.assertEqual(ler_lista("Isabela Costa 98888-8888")[0].problema, "Telefone sem DDD.")
         self.assertEqual(ler_lista("(11) 98888-2222")[0].problema, "Sem nome.")
 
+    def test_linhas_baguncadas(self):
+        """Do jeito que as listas chegam: caderno, planilha com outras colunas, mensagem do WhatsApp."""
+        for texto in (
+            # rótulo, comentário e segundo telefone
+            "Camila Souza, Tel: 11 98888-2222",
+            "Camila Souza;cel 11 98888-2222",
+            "Camila Souza - WhatsApp: 11 98888-2222",
+            "Nome: Camila Souza, Telefone: 11 98888-2222",
+            "Camila Souza, (11) 98888-2222 (mãe)",
+            "Camila Souza (11) 98888-2222 (mãe)",
+            "Camila Souza, mãe Rita 11 98888-2222",
+            "Camila Souza, 11988882222 / 11977771111",
+            "Camila Souza 11988882222 11977771111",
+            "Camila Souza\t(11) 98888-2222 ou (11) 97777-1111",
+            "Camila Souza, 9999-0000, 11 98888-2222",
+            "Camila Souza, 11/98888-2222",
+            # numeração
+            "1\tCamila Souza\t11 98888-2222",
+            "1001;Camila Souza;11988882222",
+            "1 Camila Souza 11 98888-2222",
+            # outras colunas: CPF, RG, data, valor, dia do vencimento
+            "Camila Souza, 123.456.789-09, 11 98888-2222",
+            "Camila Souza, 12345678909, 11 98888-2222",
+            "Camila Souza CPF: 123.456.789-09 11 98888-2222",
+            "Camila Souza, 12.345.678-9, 11 98888-2222",
+            "Camila Souza 12/03/2015 11 98888-2222",
+            "Camila Souza, 150,00, 11 98888-2222",
+            "Camila Souza, R$ 1.150,00, 11 98888-2222",
+            "Camila Souza, 10, 11 98888-2222",
+            '"Camila Souza","11 98888-2222"',
+            # WhatsApp: cabeçalho da mensagem, negrito, emoji e caracteres invisíveis
+            "[20/12/2026 10:31] Marina: Camila Souza 11 98888-2222",
+            "[10:31, 20/12/2026] Marina: Camila Souza 11 98888-2222",
+            "20/12/2026 10:31 - Marina: Camila Souza, 11 98888-2222",
+            "✅ *Camila Souza* 📱 11 98888-2222",
+            "Camila Souza \u202a+55 11 98888\u20112222\u202c",
+            "Camila\u2060 Sou\u200bza 11 98888-\u20682222",
+            "\u200eCamila Souza,\u00a011\u00a098888\u00a02222",
+        ):
+            with self.subTest(texto):
+                (linha,) = ler_lista(texto)
+                self.assertEqual((linha.nome, linha.telefone, linha.problema), ("Camila Souza", "(11) 98888-2222", ""))
+
+    def test_cpf_nunca_vira_telefone(self):
+        for texto in ("Ana, 123.456.789-09", "Ana CPF 123.456.789-09", "Ana, 12.345.678/0001-95"):
+            with self.subTest(texto):
+                self.assertEqual([(li.nome, li.telefone) for li in ler_lista(texto)], [("Ana", "")])
+        # Só os números: pode ser as duas coisas, então pergunta em vez de escolher
+        for texto in ("Ana, 12345678909", "Ana, 11915345618"):
+            with self.subTest(texto):
+                self.assertIn("Pode ser um CPF", ler_lista(texto)[0].problema)
+                self.assertEqual(ler_lista(texto)[0].telefone, texto[5:])  # como veio, sem cara de telefone
+        self.assertTrue(ler_lista("Ana, (11) 91534-5618")[0].entra)
+
+    def test_numero_que_nao_e_telefone_aparece_como_problema(self):
+        for texto, problema in (
+            ("Ana, +1 305 555 1234", "Confira o telefone."),
+            ("Ana, 11 98888-22222", "Confira o telefone."),
+            ("Ana, 9 8888-2222", "Telefone sem DDD."),
+            ("Ana, 123", "Telefone sem DDD."),
+        ):
+            with self.subTest(texto):
+                self.assertEqual(ler_lista(texto)[0].problema, problema)
+
+    def test_email_com_enfeite(self):
+        for texto in ("Ana, <ana@x.com>", "Ana, e-mail: ana@x.com.", "Ana, ana@x.com / pai@x.com", "Ana <ana@x.com>"):
+            with self.subTest(texto):
+                (linha,) = ler_lista(texto)
+                self.assertEqual((linha.nome, linha.email, linha.problema), ("Ana", "ana@x.com", ""))
+        self.assertEqual(ler_lista("Ana @ana")[0].nome, "Ana @ana")
+
+    def test_primeira_linha_sem_telefone_nao_e_cabecalho(self):
+        self.assertEqual([li.nome for li in ler_lista("Ana; sem telefone\nBia")], ["Ana", "Bia"])
+
+    def test_linha_enorme_nao_derruba_a_importacao(self):
+        for texto in ("a" * 200_000, "(" * 200_000, "1 " * 100_000, '"' + "a," * 100_000):
+            ler_lista(texto)
+
     def test_nome_com_numero_ou_sinal_fica_como_esta(self):
         for nome in ("Ana 2", "João Paulo II", "Ana-Clara", "Turma 2015 Bia", "Bia (irmã da Ana)", "D'Ávila Jr."):
             self.assertEqual(ler_lista(nome)[0].nome, nome)

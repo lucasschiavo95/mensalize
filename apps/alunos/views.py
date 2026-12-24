@@ -9,7 +9,13 @@ from django.views.decorators.http import require_POST
 from apps.financeiro.dados import PixPagoAgora, excluir_aluno
 from apps.financeiro.gateways.base import GatewayErro
 from apps.financeiro.models import Cobranca
-from apps.financeiro.services import BaixaInvalida, gerar_cobrancas, primeiro_vencimento, quando_gera
+from apps.financeiro.services import (
+    BaixaInvalida,
+    gerar_cobrancas,
+    primeiro_vencimento,
+    quando_gera,
+    salvar_matricula_editada,
+)
 from apps.financeiro.templatetags.dinheiro import reais
 from apps.financeiro.whatsapp import por_link_whatsapp
 from apps.organizacoes.decorators import requer_organizacao
@@ -50,6 +56,7 @@ def alunos_lista(request):
 @requer_organizacao
 def aluno_form(request, pk=None):
     aluno = get_object_or_404(Aluno.objects.da(request.organizacao), pk=pk) if pk else None
+    estava_inativo = aluno is not None and not aluno.ativo
     form = AlunoForm(request.POST or None, instance=aluno)
     # Ao cadastrar, dá para já escolher o plano (se houver algum)
     matricula_form = None if aluno else primeira_matricula_form(request.POST or None, request.organizacao)
@@ -75,6 +82,9 @@ def aluno_form(request, pk=None):
             _avisar_primeira_cobranca(request, matricula, abertura=f"Cadastro e matrícula de {aluno.nome} feitos.")
         elif novo:
             messages.success(request, f"Cadastro de {aluno.nome} feito. Agora escolha o plano em Nova matrícula.")
+        elif estava_inativo and aluno.ativo:
+            gerar_cobrancas(matriculas=aluno.matriculas.all())
+            messages.success(request, "Aluno reativado: volta a cobrar a partir de hoje.")
         else:
             messages.success(request, "Dados do aluno atualizados.")
         return redirect("aluno_detalhe", pk=aluno.pk)
@@ -190,10 +200,17 @@ def matricula_editar(request, pk):
     if matricula.status == Matricula.Status.ENCERRADA:
         messages.error(request, "Matrícula encerrada não pode ser editada.")
         return redirect("aluno_detalhe", pk=matricula.aluno_id)
+    dia_antigo = matricula.dia_vencimento
     form = MatriculaEditarForm(request.POST or None, instance=matricula, organizacao=request.organizacao)
     if form.is_valid():
-        form.save()
-        messages.success(request, "Matrícula atualizada. As mudanças valem para as próximas cobranças.")
+        mantida = salvar_matricula_editada(matricula, dia_antigo)
+        texto = "Matrícula atualizada. As mudanças valem para as próximas cobranças."
+        if mantida:
+            texto = (
+                f"Matrícula atualizada. A cobrança deste mês fica para {mantida.vencimento:%d/%m}, "
+                f"e o dia {matricula.dia_vencimento} vale a partir do mês que vem."
+            )
+        messages.success(request, texto)
         return redirect("aluno_detalhe", pk=matricula.aluno_id)
     return render(request, "alunos/matricula_form.html", {"form": form, "matricula": matricula})
 
@@ -229,7 +246,9 @@ def matricula_acao(request, pk, acao):
         matricula.fim = max(timezone.localdate(), matricula.inicio)
     matricula.save()
     messages.success(request, mensagem)
-    if novo != Matricula.Status.ATIVA:
+    if novo == Matricula.Status.ATIVA:
+        gerar_cobrancas(matriculas=Matricula.objects.filter(pk=matricula.pk))
+    else:
         _avisar_pendentes(request, matricula)
     return redirect("aluno_detalhe", pk=matricula.aluno_id)
 

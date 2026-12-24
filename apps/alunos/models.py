@@ -26,11 +26,25 @@ class Aluno(DaOrganizacao):
     def __str__(self):
         return self.nome
 
+    @classmethod
+    def from_db(cls, db, field_names, values, **kwargs):
+        obj = super().from_db(db, field_names, values, **kwargs)
+        if "ativo" in field_names:
+            obj._ativo_original = obj.ativo
+        return obj
+
     def save(self, *args, **kwargs):
         self.nome_busca = normalizar(self.nome)
         if kwargs.get("update_fields") is not None and "nome" in kwargs["update_fields"]:
             kwargs["update_fields"] = {*kwargs["update_fields"], "nome_busca"}
         super().save(*args, **kwargs)
+        if self.ativo and not getattr(self, "_ativo_original", True):
+            # Voltou: não cobra os meses em que ficou inativo (como ao reativar uma matrícula)
+            hoje = timezone.localdate()
+            for matricula in self.matriculas.filter(status=Matricula.Status.ATIVA):
+                matricula.cobrar_a_partir_de = max(matricula.inicio, hoje)
+                matricula.save(update_fields=["cobrar_a_partir_de"])
+        self._ativo_original = self.ativo
 
     @property
     def telefone_cobranca(self):
@@ -73,7 +87,8 @@ class Matricula(DaOrganizacao):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ATIVA)
     # Primeiro dia que pode ser cobrado. No cadastro: o mais tardio entre o início
     # e a data do cadastro (não cobra meses anteriores ao cadastro). Ao reativar
-    # uma matrícula pausada: a data da reativação (não cobra os meses da pausa).
+    # uma matrícula pausada ou um aluno inativo: a data da reativação (não cobra os
+    # meses em que ficou parado).
     cobrar_a_partir_de = models.DateField(null=True, blank=True, editable=False)
 
     class Meta:

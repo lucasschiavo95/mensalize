@@ -4,20 +4,26 @@ Uma linha por aluno. As colunas podem vir separadas por tabulação (copiar e co
 planilha), ponto e vírgula ou vírgula. A primeira é o nome; das outras, o que tem @ é
 e-mail e o que tem número é telefone, em qualquer ordem. O resto é ignorado.
 
-Sem separador ("5. Ana Souza - 11 99999-0000"), o telefone e o e-mail são tirados de
-dentro do nome.
+O telefone e o e-mail são procurados dentro de cada coluna, inclusive na do nome:
+"5. Ana Souza - 11 99999-0000" e "Ana Souza; Tel: 11 99999-0000 (mãe)" funcionam. CPF,
+RG, CNPJ, data e valor são descartados antes, para nunca passarem por telefone.
 """
 
+import csv
 import hashlib
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
+from apps.organizacoes.chave_pix import cpf_valido
+
 from . import telefone as fone
 
 MAX_LINHAS = 500
+MAX_LINHA = 2000  # caracteres; o resto da linha é ignorado
 CABECALHOS = {"nome", "aluno", "nome do aluno", "alunos", "nomes"}
 # Palavras de título das outras colunas: com elas, a 1ª linha é cabeçalho mesmo que a
 # 1ª coluna se chame "Nome completo" ou "Aluno(a)"
@@ -25,11 +31,32 @@ TITULOS_DE_COLUNA = ("telefone", "celular", "whatsapp", "fone", "e-mail", "email
 MAX_EMAIL = 254  # tamanho do campo no banco
 
 
-# "5. Ana", "5) Ana", "5 - Ana", "- Ana", "• Ana": numeração ou marcador antes do nome
-MARCADOR = re.compile(r"^\s*(?:\d{1,3}\s*[.)ºª-]+|[-\u2013•*])\s*(?=[^\W\d])")
-EMAIL_NO_NOME = re.compile(r"[^\s<>()]+@[^\s<>()]+")
-# 8 dígitos ou mais, com os sinais de um telefone no meio
-TELEFONE_NO_NOME = re.compile(r"[+(]*\d(?:[ ().-]*\d){7,}")
+# "5. Ana", "5) Ana", "5 - Ana", "5 Ana", "- Ana", "• Ana": numeração ou marcador antes do nome
+MARCADOR = re.compile(r"^\s*(?:\d{1,3}(?:\s*[.)ºª-]+\s*|\s+)|[-•*]\s*)(?=[^\W\d])")
+# "Nome: Ana" e o "Tel:" que sobra depois de tirar o número
+ROTULO_NOME = re.compile(r"^(?:nome(?: do aluno)?|alun[oa])\s*:\s*", re.IGNORECASE)
+ROTULO_CONTATO = re.compile(
+    r"(?:^|(?<=[^\w]))(?:tel|telefone|cel|celular|fone|whats|whatsapp|zap|contato|e-?mail)[\s.:-]*$", re.IGNORECASE
+)
+EMAIL = re.compile(r"[^\s<>()\[\];,:/]+@[^\s<>()\[\];,:/]+")
+# Com DDD e, se houver, +55 ou 0 na frente. Os sinais entre os números variam muito
+TELEFONE = re.compile(r"(?<!\d)(?:\+?55[ .-]*)?\(?0?[1-9][1-9]\)?[ ./-]*(?:9[ .-]?)?\d{4}[ .-]*\d{4}(?!\d)")
+# 8 dígitos ou mais que não formam um telefone com DDD: aparecem como problema na prévia
+QUASE_TELEFONE = re.compile(r"[+(]*\d(?:[ ().-]*\d){7,}")
+
+# Início de cada mensagem copiada do WhatsApp: "[20/12/2026 10:31] Marina: "
+_DATA, _HORA = r"\d{1,2}/\d{1,2}/\d{2,4}", r"\d{1,2}:\d{2}(?::\d{2})?"
+MENSAGEM = re.compile(rf"^\s*\[?(?:{_DATA},?\s+{_HORA}|{_HORA},\s+{_DATA})\]?[\s-]+[^:]{{1,60}}:\s*")
+NAO_E_TELEFONE = re.compile(
+    r"(?:\b(?:cpf|rg|cnpj|nasc|nascimento)[\s.:]*)?(?<!\d)(?:"
+    r"\d{1,3}(?:\.\d{3}){2}(?:/\d{4})?-[\dXx]{1,2}"  # CPF, RG e CNPJ
+    r"|\d{1,2}/\d{1,2}/\d{2,4}|\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2}"  # data
+    r")(?!\d)"
+    r"|R\$\s*\d[\d.]*(?:,\d{2})?"
+    r"|(?<=[\t;,])\s*\d{1,4},\d{2}\s*(?=[\t;,]|$)",  # valor sozinho na coluna: 150,00
+    re.IGNORECASE,
+)
+HIFENS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212", "-"))
 
 
 @dataclass
@@ -45,38 +72,86 @@ class Linha:
         return not self.problema
 
 
+def _limpar(texto):
+    """Tira o que vem escondido ao copiar do WhatsApp (marcas de direção, hífen especial) e
+    o que poderia passar por telefone."""
+    texto = unicodedata.normalize("NFC", texto[:MAX_LINHA]).translate(HIFENS)
+    texto = "".join(" " if unicodedata.category(ch) == "Zs" else ch for ch in texto if unicodedata.category(ch) != "Cf")
+    return NAO_E_TELEFONE.sub(" ", MENSAGEM.sub("", texto))
+
+
 def _colunas(texto):
     separador = "\t" if "\t" in texto else ";" if ";" in texto else ","
-    return [parte.strip() for parte in texto.split(separador)]
+    if texto.count('"') % 2:  # aspas sem par: não são de planilha
+        texto = texto.replace('"', "")
+    return [parte.strip() for parte in next(csv.reader([texto], delimiter=separador, skipinitialspace=True), [])]
 
 
-def _parece_telefone(valor):
+def _so_numero(valor):
     """Só número e sinais de telefone. Um número curto demais também conta: assim ele
-    aparece como problema na prévia, em vez de sumir sem aviso."""
-    return any(ch.isdigit() for ch in valor) and all(ch.isdigit() or ch in " ()+-." for ch in valor)
+    aparece como problema na prévia, em vez de sumir sem aviso. Até 2 dígitos é outra
+    coisa (o dia do vencimento, a numeração da lista)."""
+    return sum(ch.isdigit() for ch in valor) > 2 and all(ch.isdigit() or ch in " ()+-./" for ch in valor)
 
 
-def _separar_nome(texto):
-    """ "5. Ana Souza - 11 99999-0000" -> ("Ana Souza", ["11 99999-0000"])"""
-    texto = MARCADOR.sub("", texto)
-    achados = []
-    for padrao in (EMAIL_NO_NOME, TELEFONE_NO_NOME):
-        achado = padrao.search(texto)
-        if achado:
-            achados.append(achado[0])
-            texto = f"{texto[: achado.start()]} {texto[achado.end() :]}"
+def _telefones(coluna, primeira=False):
+    achados = TELEFONE.findall(coluna) or QUASE_TELEFONE.findall(coluna)
     if achados:
-        texto = re.sub(r"\(\s*\)|<\s*>", " ", texto).strip(" -\u2013:|/.")
-    return " ".join(texto.split()), achados
+        return [achado.strip() for achado in achados]
+    # Na primeira coluna, "1001" é o código do aluno; nas outras, um telefone incompleto
+    return [coluna] if _so_numero(coluna) and not primeira else []
 
 
-def _cabecalho(nome, resto):
+def _emails(coluna, primeira=False):
+    achados = [achado.strip(".") for achado in EMAIL.findall(coluna)]
+    # Na primeira coluna, "Ana @ana" é o nome; nas outras, um e-mail incompleto
+    return achados or ([coluna] if "@" in coluna and not primeira else [])
+
+
+def _nome(coluna):
+    """O que há antes do telefone e do e-mail (ou depois, se a coluna começa por eles)."""
+    achados = [*TELEFONE.finditer(coluna), *QUASE_TELEFONE.finditer(coluna), *EMAIL.finditer(coluna)]
+    if achados:
+        antes = _aparar(coluna[: min(a.start() for a in achados)])
+        antes = _aparar(ROTULO_CONTATO.sub("", antes)).rstrip(".")
+        coluna = antes or coluna[max(a.end() for a in achados) :]
+    return _aparar(ROTULO_NOME.sub("", _aparar(MARCADOR.sub("", coluna))))
+
+
+def _aparar(texto):
+    """Sem emoji, asterisco ou traço em volta. No fim ficam o ponto (Jr.) e o parêntese."""
+    return " ".join(re.sub(r"^[^\w(]+|(?:[^\w).]|_)+$", "", texto).split())
+
+
+def _escolher_telefone(candidatos):
+    """O primeiro que vale; sem nenhum, o primeiro que veio (para a prévia dizer o problema)."""
+    return next((c for c in candidatos if not _problema_do_telefone(c)), candidatos[0] if candidatos else "")
+
+
+def _problema_do_telefone(valor):
+    if not valor:
+        return ""
+    numeros = "".join(ch for ch in valor if ch.isdigit())
+    if len(numeros) < 10:
+        return "Telefone sem DDD."
+    if valor.isdigit() and cpf_valido(valor):
+        return "Pode ser um CPF. Se for telefone, escreva como (11) 99999-0000."
+    if not TELEFONE.fullmatch(valor):
+        return "Confira o telefone."
+    return ""
+
+
+def _cabecalho(nome, colunas):
     if nome.casefold() in CABECALHOS:
         return True
     # Uma linha de dados tem telefone ou e-mail de verdade; a de títulos tem só os nomes deles
-    if any("@" in valor or _parece_telefone(valor) for valor in resto):
+    if any(_emails(coluna) or _telefones(coluna) for coluna in colunas):
         return False
-    return any(titulo in valor.casefold() for valor in resto for titulo in TITULOS_DE_COLUNA)
+    return any(
+        titulo in coluna.casefold() and not re.search(r"\b(sem|não|nao)\b", coluna, re.IGNORECASE)
+        for coluna in colunas[1:]
+        for titulo in TITULOS_DE_COLUNA
+    )
 
 
 def ler_lista(texto, nomes_cadastrados=()):
@@ -87,19 +162,19 @@ def ler_lista(texto, nomes_cadastrados=()):
     for numero, bruta in enumerate(texto.splitlines(), 1):
         if not bruta.strip():
             continue
-        nome, *resto = _colunas(bruta)
-        nome, de_dentro_do_nome = _separar_nome(nome)
-        resto = de_dentro_do_nome + resto
-        if not linhas and _cabecalho(nome, resto):
+        colunas = _colunas(_limpar(bruta))
+        # A primeira coluna com letras: a planilha pode começar pela numeração
+        nome = next((n for n in map(_nome, colunas) if any(ch.isalpha() for ch in n)), "")
+        if not linhas and _cabecalho(nome, colunas):
             continue  # linha de títulos da planilha
-        linha = Linha(numero=numero, nome=nome)
-        for valor in resto:
-            if "@" in valor and not linha.email:
-                linha.email = valor
-            elif _parece_telefone(valor) and not linha.telefone:
-                linha.telefone = valor
+        emails = [email for i, coluna in enumerate(colunas) for email in _emails(coluna, primeira=i == 0)]
+        telefones = [telefone for i, coluna in enumerate(colunas) for telefone in _telefones(coluna, primeira=i == 0)]
+        linha = Linha(
+            numero=numero, nome=nome, telefone=_escolher_telefone(telefones), email=emails[0] if emails else ""
+        )
         linha.problema = _problema(linha, cadastrados, na_lista)
-        linha.telefone = fone.formatar(linha.telefone)  # o que não é telefone válido fica como veio
+        if not _problema_do_telefone(linha.telefone):  # o que não vale aparece como veio
+            linha.telefone = fone.formatar(linha.telefone)
         na_lista.add(nome.casefold())
         linhas.append(linha)
     return linhas
@@ -114,8 +189,8 @@ def _problema(linha, cadastrados, na_lista):
         return "Nome já cadastrado."
     if linha.nome.casefold() in na_lista:
         return "Nome repetido na lista."
-    if linha.telefone and not fone.digitos(linha.telefone):
-        return "Telefone sem DDD."
+    if problema := _problema_do_telefone(linha.telefone):
+        return problema
     if linha.email:
         if len(linha.email) > MAX_EMAIL:
             return "E-mail longo demais."

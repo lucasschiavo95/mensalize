@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
@@ -174,9 +175,136 @@ class AlunoInativoTest(TestCase):
         m.aluno.ativo = False
         m.aluno.save()
         gerar_cobrancas(date(2026, 12, 5))
-        m.aluno.ativo = True
-        m.aluno.save()
+        with patch("django.utils.timezone.localdate", return_value=date(2026, 12, 6)):
+            m.aluno.ativo = True
+            m.aluno.save()
         self.assertEqual(gerar_cobrancas(date(2026, 12, 6)), 1)
+
+    def test_aluno_reativado_nao_paga_os_meses_em_que_ficou_fora(self):
+        _, user, m = criar_org("A")
+        gerar_cobrancas(date(2026, 12, 5))
+        self.client.force_login(user)
+        url = reverse("aluno_editar", args=[m.aluno_id])
+        dados = {"nome": m.aluno.nome}
+        self.client.post(url, dados)  # sem "ativo": desativa
+        with patch("django.utils.timezone.localdate", return_value=date(2027, 6, 15)):
+            resp = self.client.post(url, {**dados, "ativo": "on"}, follow=True)
+            self.assertContains(resp, "Aluno reativado: volta a cobrar a partir de hoje.")
+            self.assertEqual(gerar_cobrancas(), 0)
+        gerar_cobrancas(date(2027, 7, 5))
+        vencimentos = Cobranca.objects.order_by("vencimento").values_list("vencimento", flat=True)
+        self.assertEqual(list(vencimentos), [date(2026, 12, 10), date(2027, 7, 10)])
+
+    def test_editar_aluno_ativo_nao_pula_mes(self):
+        """Só a volta de quem estava inativo muda o começo da cobrança."""
+        _, _, m = criar_org("A")
+        with patch("django.utils.timezone.localdate", return_value=date(2027, 1, 20)):
+            aluno = Aluno.objects.get()
+            aluno.nome = "Novo nome"
+            aluno.save()
+        m.refresh_from_db()
+        self.assertEqual(m.cobrar_a_partir_de, date(2026, 12, 1))
+
+
+@override_settings(DIAS_ANTECEDENCIA_COBRANCA=7)
+class MudarDiaDoVencimentoTest(TestCase):
+    """A cobrança do mês não pode nascer vencida porque o dia mudou."""
+
+    def setUp(self):
+        self.org, user, self.m = criar_org("A")
+        self.client.force_login(user)
+        self.dia_vence(25)
+        gerar_cobrancas(date(2026, 12, 20))  # dezembro, dia 25
+
+    def dia_vence(self, dia):
+        Matricula.objects.update(dia_vencimento=dia)
+
+    def mudar(self, dia, hoje=date(2027, 1, 10), **outros):
+        dados = {"plano": self.m.plano_id, "dia_vencimento": dia, "desconto": "0", **outros}
+        with patch("django.utils.timezone.localdate", return_value=hoje):
+            resp = self.client.post(reverse("matricula_editar", args=[self.m.pk]), dados, follow=True)
+            gerar_cobrancas()
+        gerar_cobrancas(date(2027, 2, 28))
+        return resp
+
+    def vencimentos(self):
+        return [f"{c.vencimento:%d/%m}" for c in Cobranca.objects.order_by("vencimento")]
+
+    def test_mes_atual_fica_com_o_dia_antigo(self):
+        resp = self.mudar(5)
+        self.assertContains(resp, "A cobrança deste mês fica para 25/01, e o dia 5 vale a partir do mês que vem.")
+        self.assertEqual(self.vencimentos(), ["25/12", "25/01", "05/02", "05/03"])
+        self.assertEqual(Cobranca.objects.get(vencimento=date(2027, 1, 25)).valor_centavos, 15000)  # sem o desconto
+
+    def test_dia_que_ainda_nao_passou_vale_neste_mes(self):
+        for dia in (10, 12):
+            with self.subTest(dia):
+                self.assertNotContains(self.mudar(dia), "A cobrança deste mês fica")
+                self.assertEqual(self.vencimentos(), ["25/12", f"{dia}/01", f"{dia}/02"])
+                Cobranca.objects.filter(vencimento__year=2027).delete()
+                self.dia_vence(25)
+
+    def test_cobranca_do_mes_que_ja_existe_nao_muda(self):
+        self.mudar(5, hoje=date(2027, 1, 20))  # a de 25/01 já tinha saído (ou sai agora, pela regra normal)
+        self.assertEqual(self.vencimentos(), ["25/12", "25/01", "05/02", "05/03"])
+        self.assertEqual(Cobranca.objects.get(vencimento=date(2027, 1, 25)).valor_centavos, 14000)
+
+    def test_matricula_que_termina_antes_nao_ganha_cobranca(self):
+        self.mudar(5, fim="2027-01-20")
+        self.assertNotIn("25/01", self.vencimentos())
+
+    def test_adiar_o_fim_que_ja_passou_nao_cobra_o_intervalo(self):
+        self.mudar(25, hoje=date(2026, 12, 21), fim="2026-12-31")
+        self.assertEqual(self.vencimentos(), ["25/12"])
+        with patch("django.utils.timezone.localdate", return_value=date(2027, 4, 10)):
+            dados = {"plano": self.m.plano_id, "dia_vencimento": 25, "desconto": "0", "fim": ""}
+            self.client.post(reverse("matricula_editar", args=[self.m.pk]), dados)
+        gerar_cobrancas(date(2027, 4, 20))
+        self.assertEqual(self.vencimentos(), ["25/12", "25/04"])
+
+    def test_mes_que_ja_passou_nao_volta_a_ser_cobrado(self):
+        """Matriculada em 17/01 com o dia 15, começa em 15/02. Mudar para 24 não traz janeiro de volta."""
+        Cobranca.objects.all().delete()
+        Matricula.objects.update(dia_vencimento=15, cobrar_a_partir_de=date(2027, 1, 17))
+        self.mudar(24, hoje=date(2027, 2, 1))
+        self.assertEqual(self.vencimentos(), ["24/02"])
+
+    def test_vencimento_no_proprio_dia_sai_na_hora(self):
+        """Sem esperar a rotina: perto da meia-noite, ela só rodaria no dia seguinte."""
+        hoje = date(2027, 1, 10)
+        editar = reverse("matricula_editar", args=[self.m.pk])
+        aluno = reverse("aluno_editar", args=[self.m.aluno_id])
+        dados = {"plano": self.m.plano_id, "dia_vencimento": 10, "desconto": "0"}
+        for antes, url, post in (
+            (lambda: None, editar, dados),
+            (
+                lambda: Matricula.objects.update(status="pausada", dia_vencimento=10),
+                reverse("matricula_acao", args=[self.m.pk, "reativar"]),
+                {},
+            ),
+            (lambda: Aluno.objects.update(ativo=False), aluno, {"nome": "Ana", "ativo": "on"}),
+        ):
+            with self.subTest(url), patch("django.utils.timezone.localdate", return_value=hoje):
+                antes()
+                self.client.post(url, post)
+                self.assertEqual(self.vencimentos(), ["25/12", "10/01"])
+            Cobranca.objects.filter(vencimento__year=2027).delete()
+
+    def test_matricula_pausada_nao_ganha_cobranca(self):
+        Matricula.objects.update(status="pausada")
+        self.mudar(5)
+        self.assertEqual(self.vencimentos(), ["25/12"])
+
+    def test_aluno_inativo_nao_ganha_cobranca(self):
+        Aluno.objects.update(ativo=False)
+        self.mudar(5)
+        self.assertEqual(self.vencimentos(), ["25/12"])
+
+    def test_matricula_nova_com_o_dia_corrigido_comeca_no_mes_seguinte(self):
+        Cobranca.objects.all().delete()
+        Matricula.objects.update(cobrar_a_partir_de=date(2027, 1, 8))
+        self.mudar(5)
+        self.assertEqual(self.vencimentos(), ["05/02", "05/03"])
 
 
 @override_settings(DIAS_ANTECEDENCIA_COBRANCA=7)

@@ -99,7 +99,7 @@ class ImportarForm(forms.Form):
             attrs={"rows": 10, "placeholder": "Ana Souza; (11) 99999-0000\nBruno Lima; 11988887777; bruno@email.com"}
         ),
         help_text="Um aluno por linha: nome, telefone de quem paga e e-mail (os dois últimos são opcionais). "
-        "Pode copiar e colar da planilha ou do bloco de notas.",
+        "Pode copiar e colar da planilha, do bloco de notas ou do WhatsApp.",
     )
 
     def clean_lista(self):

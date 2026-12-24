@@ -98,6 +98,46 @@ def gerar_cobrancas(hoje: date | None = None, matriculas=None) -> int:
     return criadas
 
 
+def salvar_matricula_editada(matricula, dia_antigo: int) -> Cobranca | None:
+    """Salva a edição (plano, dia, desconto, fim) sem nunca criar uma cobrança já vencida.
+
+    O que já devia ter saído sai antes, com os dados antigos; dali em diante, só se cobra de
+    hoje para a frente. Devolve a cobrança deste mês, se ela ficou com o dia antigo.
+    """
+    so_esta = Matricula.objects.filter(pk=matricula.pk)
+    gerar_cobrancas(matriculas=so_esta)
+    comeco = matricula.cobrar_a_partir_de
+    matricula.cobrar_a_partir_de = max(comeco, timezone.localdate())
+    matricula.save()
+    mantida = _manter_vencimento_do_mes(matricula, dia_antigo, comeco)
+    gerar_cobrancas(matriculas=so_esta)  # o que vence nos próximos dias já aparece
+    return mantida
+
+
+def _manter_vencimento_do_mes(matricula, dia_antigo: int, comeco: date) -> Cobranca | None:
+    """Se a cobrança deste mês ainda não saiu e o dia novo já passou, ela sai com o dia
+    antigo; o novo vale a partir do mês que vem."""
+    hoje = timezone.localdate()
+    if matricula.status != Matricula.Status.ATIVA or not matricula.aluno.ativo:
+        return None
+    if not matricula.dia_vencimento < hoje.day <= dia_antigo:
+        return None
+    if hoje.replace(day=matricula.dia_vencimento) < comeco:
+        return None  # matrícula nova: com o dia certo, a primeira já seria a do mês que vem
+    vencimento = hoje.replace(day=dia_antigo)
+    if matricula.fim and matricula.fim < vencimento:
+        return None
+    if matricula.cobrancas.filter(competencia__gte=hoje.replace(day=1)).exists():
+        return None
+    return Cobranca.objects.create(
+        organizacao_id=matricula.organizacao_id,
+        matricula=matricula,
+        competencia=hoje.replace(day=1),
+        valor_centavos=matricula.valor_mensal_centavos,
+        vencimento=vencimento,
+    )
+
+
 class BaixaInvalida(Exception):
     pass
 

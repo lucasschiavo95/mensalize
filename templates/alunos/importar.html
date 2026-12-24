@@ -41,7 +41,7 @@
             <span class="block truncate {% if not l.entra %}text-gray-500{% endif %}">{{ l.nome|default:"(sem nome)" }}</span>
             <span class="block text-xs text-gray-500 truncate">Linha {{ l.numero }}{% if l.telefone %} · {{ l.telefone }}{% elif l.entra %} · sem telefone{% endif %}{% if l.email %} · {{ l.email }}{% endif %}</span>
           </span>
-          <span class="whitespace-nowrap {% if l.entra %}text-green-700{% else %}text-red-700{% endif %}">{% if l.entra %}Entra{% else %}{{ l.problema }}{% endif %}</span>
+          <span class="{% if l.entra %}whitespace-nowrap text-green-700{% else %}max-w-1/2 text-right text-red-700{% endif %}">{% if l.entra %}Entra{% else %}{{ l.problema }}{% endif %}</span>
         </li>
         {% endfor %}
       </ul>
