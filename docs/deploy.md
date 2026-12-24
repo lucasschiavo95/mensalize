@@ -35,23 +35,23 @@ mesmos em qualquer hospedagem.
 
 No seu computador, na pasta do projeto (Git Bash):
 
-    python scripts/variaveis_producao.py
+    python scripts/preparar_deploy.py
 
-Ele mostra as variáveis de produção, com as chaves secretas já sorteadas.
-**Rode uma vez só**: cada execução sorteia chaves novas.
+Ele pergunta o endereço do passo 1.3, o e-mail remetente, seu nome com CPF ou
+CNPJ e a chave de API do Brevo (`xkeysib-`); confere as respostas, sorteia as
+chaves secretas e copia tudo. Uma cópia fica em `.env.producao`, só no seu
+computador (está no `.gitignore`). O Railway não lê esse arquivo: ele monta o
+sistema a partir do GitHub, onde o arquivo não está, e por isso é preciso colar.
 
-1. No serviço `mensalize` > **Variables** > **Raw Editor**, cole o bloco (sem as
-   linhas que começam com `#`).
-2. Troque tudo que diz `TROQUE`:
-   - `URL_PUBLICA`: `https://` + o endereço do passo 1.3;
-   - `BREVO_API_KEY`: a chave da API do Brevo;
-   - `EMAIL_REMETENTE`: o remetente confirmado no Brevo, ex.:
-     `Mensalize <voce@seudominio.com.br>`;
-   - `CONTROLADOR` e `CONTATO_EMAIL`.
-3. Guarde num lugar seguro (gerenciador de senhas) a `CHAVE_CRIPTOGRAFIA`. Se
+1. No serviço `mensalize` > **Variables** > **Raw Editor**, apague o que houver,
+   cole e salve. Não cole esse texto em nenhum outro lugar: ele tem as senhas.
+2. Guarde num lugar seguro (gerenciador de senhas) a `CHAVE_CRIPTOGRAFIA`. Se
    ela se perder, cada negócio precisa conectar o Mercado Pago de novo.
 
-Se esquecer algum `TROQUE`, o sistema não sobe e o log diz qual variável falta.
+O e-mail de contato (`CONTATO_EMAIL`) fica igual ao remetente; para usar outro,
+troque no Railway. Se preferir preencher à mão, `python
+scripts/variaveis_producao.py` mostra o bloco com `TROQUE` no que falta: enquanto
+sobrar algum, o sistema não sobe e o log diz qual.
 
 ## 3. Comando de início
 

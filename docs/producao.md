@@ -43,7 +43,8 @@ vez `python manage.py createsuperuser` no terminal da plataforma.
 ## Variáveis de ambiente
 
 `python scripts/variaveis_producao.py` gera todas, com as chaves já sorteadas;
-depois é só trocar o que diz `TROQUE`.
+depois é só trocar o que diz `TROQUE`. Ou rode `python scripts/preparar_deploy.py`,
+que pergunta esses valores e copia tudo pronto.
 
 | Variável | Valor |
 |---|---|
