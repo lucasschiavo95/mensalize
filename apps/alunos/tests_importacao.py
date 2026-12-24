@@ -146,6 +146,60 @@ class LerListaTest(TestCase):
                 (linha,) = ler_lista(texto)
                 self.assertEqual((linha.nome, linha.telefone, linha.problema), ("Camila Souza", "(11) 98888-2222", ""))
 
+    def dados(self, texto):
+        return [(li.nome, li.telefone, li.email, li.problema) for li in ler_lista(texto)]
+
+    def test_ponto_do_jr_fica(self):
+        for texto, nome in (
+            ("D'Ávila Jr. 11 98888-2222", "D'Ávila Jr."),
+            ("Ana S. - 11 98888-2222", "Ana S."),
+            ("Ana. 11 98888-2222", "Ana"),
+            ("Leandro. Tel: 11 98888-2222", "Leandro"),
+        ):
+            with self.subTest(texto):
+                self.assertEqual(self.dados(texto), [(nome, "(11) 98888-2222", "", "")])
+
+    def test_telefone_na_linha_de_baixo(self):
+        ana, bia = ("Ana", "(11) 98888-2222", "", ""), ("Bia", "(11) 97777-1111", "", "")
+        for texto in (
+            "Ana\n11 98888-2222\nBia\n11 97777-1111",
+            "Ana\nTel: 11 98888-2222\n\nBia\nmãe: 11 97777-1111",
+            "1. Ana\n- (11) 98888-2222\n2. Bia\n- (11) 97777-1111",
+            "Nome\nAna\n11 98888-2222\nBia 11 97777-1111",
+        ):
+            with self.subTest(texto):
+                self.assertEqual(self.dados(texto), [ana, bia])
+        self.assertEqual(
+            self.dados("Ana\nBia\nbia@x.com\n11 97777-1111\nCaio\n9 8888-2222"),
+            [
+                ("Ana", "", "", ""),
+                ("Bia", "(11) 97777-1111", "bia@x.com", ""),
+                ("Caio", "9 8888-2222", "", "Telefone sem DDD."),
+            ],
+        )
+
+    def test_segundo_telefone_na_linha_de_baixo_aparece_sem_nome(self):
+        self.assertEqual(
+            self.dados("Ana\n11 98888-2222\n11 96666-3333\nana@x.com\nBia\n11 97777-1111"),
+            [
+                ("Ana", "(11) 98888-2222", "ana@x.com", ""),
+                ("", "(11) 96666-3333", "", "Sem nome."),
+                ("Bia", "(11) 97777-1111", "", ""),
+            ],
+        )
+
+    def test_na_duvida_de_quem_e_o_telefone_nao_junta(self):
+        """Com o telefone antes do nome, juntar com o de cima cobraria a pessoa errada."""
+        for texto in (
+            "11 98888-2222\nAna\n11 97777-1111\nBia",
+            "Eva 11 95555-1111\n11 98888-2222\nAna\n11 97777-1111\nBia",
+            "Ana;\n;11 98888-2222",  # planilha com o nome faltando
+        ):
+            with self.subTest(texto):
+                linhas = {li.nome: li.telefone for li in ler_lista(texto) if li.entra}
+                self.assertEqual(linhas["Ana"], "")
+                self.assertEqual(linhas.get("Bia", ""), "")
+
     def test_cpf_nunca_vira_telefone(self):
         for texto in ("Ana, 123.456.789-09", "Ana CPF 123.456.789-09", "Ana, 12.345.678/0001-95"):
             with self.subTest(texto):

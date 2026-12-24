@@ -7,13 +7,15 @@ e-mail e o que tem número é telefone, em qualquer ordem. O resto é ignorado.
 O telefone e o e-mail são procurados dentro de cada coluna, inclusive na do nome:
 "5. Ana Souza - 11 99999-0000" e "Ana Souza; Tel: 11 99999-0000 (mãe)" funcionam. CPF,
 RG, CNPJ, data e valor são descartados antes, para nunca passarem por telefone.
+
+O telefone e o e-mail também podem vir na linha de baixo do nome (veja _juntar_contatos).
 """
 
 import csv
 import hashlib
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -36,8 +38,11 @@ MARCADOR = re.compile(r"^\s*(?:\d{1,3}(?:\s*[.)ºª-]+\s*|\s+)|[-•*]\s*)(?=[^\
 # "Nome: Ana" e o "Tel:" que sobra depois de tirar o número
 ROTULO_NOME = re.compile(r"^(?:nome(?: do aluno)?|alun[oa])\s*:\s*", re.IGNORECASE)
 ROTULO_CONTATO = re.compile(
-    r"(?:^|(?<=[^\w]))(?:tel|telefone|cel|celular|fone|whats|whatsapp|zap|contato|e-?mail)[\s.:-]*$", re.IGNORECASE
+    r"(?:^|(?<=[^\w]))(?:tel|telefone|cel|celular|fone|whats|whatsapp|zap|contato|e-?mail|m[ãa]e|pai|respons[áa]vel)[\s.:-]*$",
+    re.IGNORECASE,
 )
+# O ponto que separa o nome do telefone ("Ana. 11 9..."), mas não o de "Jr." nem o de uma inicial
+PONTO_FINAL = re.compile(r"(?<!\bjr)(?<!\bsr)(?<!\b\w)\.+$", re.IGNORECASE)
 EMAIL = re.compile(r"[^\s<>()\[\];,:/]+@[^\s<>()\[\];,:/]+")
 # Com DDD e, se houver, +55 ou 0 na frente. Os sinais entre os números variam muito
 TELEFONE = re.compile(r"(?<!\d)(?:\+?55[ .-]*)?\(?0?[1-9][1-9]\)?[ ./-]*(?:9[ .-]?)?\d{4}[ .-]*\d{4}(?!\d)")
@@ -66,6 +71,7 @@ class Linha:
     telefone: str = ""
     email: str = ""
     problema: str = ""
+    so_contato: bool = False  # a linha inteira é um telefone ou e-mail, sem coluna de nome vazia
 
     @property
     def entra(self):
@@ -113,7 +119,7 @@ def _nome(coluna):
     achados = [*TELEFONE.finditer(coluna), *QUASE_TELEFONE.finditer(coluna), *EMAIL.finditer(coluna)]
     if achados:
         antes = _aparar(coluna[: min(a.start() for a in achados)])
-        antes = _aparar(ROTULO_CONTATO.sub("", antes)).rstrip(".")
+        antes = PONTO_FINAL.sub("", _aparar(ROTULO_CONTATO.sub("", antes)))
         coluna = antes or coluna[max(a.end() for a in achados) :]
     return _aparar(ROTULO_NOME.sub("", _aparar(MARCADOR.sub("", coluna))))
 
@@ -154,10 +160,35 @@ def _cabecalho(nome, colunas):
     )
 
 
+def _juntar_contatos(linhas):
+    """Lista com o nome numa linha e o telefone (ou o e-mail) na de baixo: completa o aluno.
+
+    Se o contato pode ser do nome de baixo (a lista começa pelo telefone, ou o aluno de cima
+    já tem o dele na própria linha), não junta nada: cobrar a pessoa errada é pior do que
+    pedir para arrumar a lista."""
+    juntas, completados = [], {}
+    for linha in linhas:
+        if not linha.so_contato:
+            juntas.append(linha)
+            continue
+        if not juntas:
+            return linhas
+        # Um contato que sobrou no meio (o segundo telefone) não fecha o aluno de cima
+        aluno = next(anterior for anterior in reversed(juntas) if not anterior.so_contato)
+        novo = completados.get(aluno.numero, aluno)
+        if linha.telefone and aluno.telefone:
+            return linhas
+        if (linha.telefone and novo.telefone) or (linha.email and novo.email):
+            juntas.append(linha)
+            continue
+        completados[aluno.numero] = replace(
+            novo, telefone=novo.telefone or linha.telefone, email=novo.email or linha.email
+        )
+    return [completados.get(linha.numero, linha) for linha in juntas]
+
+
 def ler_lista(texto, nomes_cadastrados=()):
-    """Devolve uma Linha para cada linha com conteúdo, já com o problema (se houver)."""
-    cadastrados = {nome.casefold() for nome in nomes_cadastrados}
-    na_lista = set()
+    """Devolve uma Linha para cada aluno (ou linha com problema, já com o motivo)."""
     linhas = []
     for numero, bruta in enumerate(texto.splitlines(), 1):
         if not bruta.strip():
@@ -169,14 +200,18 @@ def ler_lista(texto, nomes_cadastrados=()):
             continue  # linha de títulos da planilha
         emails = [email for i, coluna in enumerate(colunas) for email in _emails(coluna, primeira=i == 0)]
         telefones = [telefone for i, coluna in enumerate(colunas) for telefone in _telefones(coluna, primeira=i == 0)]
-        linha = Linha(
-            numero=numero, nome=nome, telefone=_escolher_telefone(telefones), email=emails[0] if emails else ""
-        )
+        linha = Linha(numero, nome, _escolher_telefone(telefones), emails[0] if emails else "")
+        linha.so_contato = not nome and bool(colunas and colunas[0]) and bool(telefones or emails)
+        linhas.append(linha)
+
+    linhas = _juntar_contatos(linhas)
+    cadastrados = {nome.casefold() for nome in nomes_cadastrados}
+    na_lista = set()
+    for linha in linhas:
         linha.problema = _problema(linha, cadastrados, na_lista)
         if not _problema_do_telefone(linha.telefone):  # o que não vale aparece como veio
             linha.telefone = fone.formatar(linha.telefone)
-        na_lista.add(nome.casefold())
-        linhas.append(linha)
+        na_lista.add(linha.nome.casefold())
     return linhas
 
 
