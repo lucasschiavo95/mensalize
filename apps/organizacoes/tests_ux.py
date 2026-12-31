@@ -1,6 +1,7 @@
 """Uso no dia a dia: primeiro acesso, retorno das ações e o que cada tela mostra."""
 
-from datetime import date, timedelta
+import re
+from datetime import date, datetime, timedelta
 from unittest import mock
 from urllib.parse import unquote
 
@@ -12,6 +13,7 @@ from django.utils import timezone
 
 from apps.alunos.models import Aluno, Matricula, Plano
 from apps.alunos.telefone import formatar
+from apps.financeiro import services
 from apps.financeiro.models import Cobranca
 from apps.financeiro.tests_mercadopago import conectar
 
@@ -180,8 +182,100 @@ class MenuTest(Base):
         resp = self.client.get(reverse("matricula_editar", args=[m.pk]))
         self.assertContains(resp, 'aria-current="page">Alunos</a>', count=2)
 
-    def test_painel_no_celular(self):
-        self.assertContains(self.client.get("/"), 'aria-current="page">Painel</a>')
+    def test_painel_nos_dois_menus(self):
+        self.assertContains(self.client.get("/"), 'aria-current="page">Painel</a>', count=2)
+
+
+class TituloTest(Base):
+    def test_cada_tela_tem_o_seu(self):
+        """A aba do navegador e o leitor de tela precisam dizer que página é."""
+        m = self.matricula(self.aluno(), self.plano())
+        urls = ["/", "/ajuda/", "/termos/", "/privacidade/"] + [
+            reverse(nome)
+            for nome in [
+                "alunos_lista",
+                "aluno_novo",
+                "alunos_importar",
+                "planos_lista",
+                "cobrancas_lista",
+                "configuracoes",
+                "conta_encerrar",
+                "password_change",
+            ]
+        ]
+        urls += [reverse(nome, args=[m.aluno_id]) for nome in ("aluno_detalhe", "aluno_editar", "aluno_excluir")]
+        urls += [reverse("matricula_editar", args=[m.pk]), reverse("plano_editar", args=[m.plano_id])]
+        titulos = [self._titulo(u) for u in urls]
+        self.client.logout()
+        titulos += [self._titulo(reverse(nome)) for nome in ("login", "cadastro", "password_reset")]
+        self.assertEqual(len(set(titulos)), len(titulos), titulos)
+        self.assertNotIn("Mensalize", titulos)
+
+    def _titulo(self, url):
+        return re.search(r"<title>(.*?)</title>", self.client.get(url).content.decode())[1]
+
+
+class SemCobrancaTest(Base):
+    """Quem acabou de matricular vê a lista vazia: ela diz quando a cobrança aparece."""
+
+    def setUp(self):
+        super().setUp()
+        agora = datetime(2026, 12, 30, 12, tzinfo=timezone.get_current_timezone())
+        p = mock.patch("django.utils.timezone.now", return_value=agora)
+        p.start()
+        self.addCleanup(p.stop)
+        self.client.force_login(self.user)
+
+    def test_diz_quando_a_proxima_aparece(self):
+        plano = self.plano()
+        self.matricula(self.aluno("Bia"), plano, dia=28)
+        self.matricula(self.aluno("Ana"), plano, dia=20)
+        for url in ("/cobrancas/", "/cobrancas/?status=pendente", "/"):
+            with self.subTest(url=url):
+                resp = self.client.get(url)
+                self.assertContains(resp, "A próxima aparece aqui em <strong>13/01</strong>: Ana, R$ 150,00")
+                self.assertContains(resp, "vencimento em 20/01")
+
+    def test_bate_com_o_dia_em_que_a_rotina_cria(self):
+        self.matricula(self.aluno(), self.plano(), dia=20)
+        sai_em = services.proxima_a_sair(self.org)["sai_em"]
+        self.assertEqual(services.gerar_cobrancas(sai_em - timedelta(days=1)), 0)
+        self.assertEqual(services.gerar_cobrancas(sai_em), 1)
+        # com janeiro gerada, a próxima é a de fevereiro
+        self.assertEqual(services.proxima_a_sair(self.org)["vencimento"], date(2027, 2, 20))
+
+    def test_quem_nao_gera_cobranca_nao_conta(self):
+        plano = self.plano()
+        for campos in ({"status": Matricula.Status.PAUSADA}, {"fim": date(2027, 1, 5)}):
+            m = self.matricula(self.aluno(), plano, dia=20)
+            Matricula.objects.filter(pk=m.pk).update(**campos)
+        self.matricula(self.aluno(ativo=False), plano, dia=20)
+        outra = Organizacao.objects.create(nome="Outra", slug="outra")
+        Matricula.objects.create(
+            organizacao=outra, aluno=self.aluno(), plano=plano, dia_vencimento=20, inicio=date(2026, 1, 1)
+        )
+        self.assertIsNone(services.proxima_a_sair(self.org))
+        self.assertContains(self.client.get("/cobrancas/"), "para cada aluno matriculado num plano")
+
+    def test_filtro_vazio_diz_qual(self):
+        self.matricula(self.aluno(), self.plano(), dia=20)
+        for status, texto in (("vencidas", "vencida"), ("paga", "paga ainda"), ("cancelada", "cancelada")):
+            self.assertContains(self.client.get(f"/cobrancas/?status={status}"), f"Nenhuma cobrança {texto}.")
+
+
+@override_settings(CONTATO_EMAIL="contato@exemplo.com")
+class AjudaTest(Base):
+    def test_abre_com_e_sem_login_e_tem_contato(self):
+        for _ in range(2):
+            resp = self.client.get("/ajuda/")
+            self.assertContains(resp, 'href="mailto:contato@exemplo.com')
+            self.assertContains(resp, "7 dias antes do vencimento")
+            self.client.logout()
+
+    def test_link_no_rodape_menos_para_quem_paga(self):
+        c = self.cobranca(self.matricula(self.aluno(), self.plano()), self.hoje)
+        self.assertContains(self.client.get("/alunos/"), 'href="/ajuda/"')
+        self.assertNotContains(self.client.get(reverse("pagar", args=[c.token_publico])), 'href="/ajuda/"')
 
 
 class TelefoneTest(Base):

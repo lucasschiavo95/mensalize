@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load dinheiro %}
 {% block title %}Mensalidade de {{ c.matricula.aluno.nome }} · {{ c.organizacao.nome }}{% endblock %}
+{# A ajuda é para o dono do negócio, não para quem paga #}
+{% block link_ajuda %}{% endblock %}
 {% block content %}
 <div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm text-center">
   {# Quem paga precisa reconhecer para quem está pagando: o nome do negócio vem primeiro #}

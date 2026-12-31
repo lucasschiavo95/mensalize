@@ -1,9 +1,14 @@
 """Entrar com o e-mail; contas antigas continuam entrando pelo nome de usuário."""
 
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
+
+from .forms import CadastroForm
+from .models import Membro, Organizacao
 
 
 @override_settings(LOGIN_MAX_TENTATIVAS=3, LOGIN_BLOQUEIO_MINUTOS=15)
@@ -54,7 +59,6 @@ class CadastroSemNomeDeUsuarioTest(TestCase):
     DADOS = {
         "email": "Nova@Exemplo.com",
         "password1": "Senha-bem-forte-123",
-        "password2": "Senha-bem-forte-123",
         "aceite": "on",
     }
 
@@ -79,6 +83,39 @@ class CadastroSemNomeDeUsuarioTest(TestCase):
         self.assertContains(resp, "Já existe uma conta com este e-mail.")
         self.assertEqual(User.objects.count(), 1)
 
+    def test_senha_uma_vez_so_com_a_regra_numa_frase(self):
+        resp = self.client.get(reverse("cadastro"))
+        self.assertContains(resp, 'type="password"', count=1)
+        self.assertContains(resp, "8 caracteres ou mais")
+        self.assertNotContains(resp, "Sua senha não pode")
+
+    def test_senha_fraca_diz_o_motivo(self):
+        for senha, motivo in (("12345678", "inteiramente numérica"), ("abc", "muito curta"), ("", "obrigatório")):
+            with self.subTest(senha=senha):
+                resp = self.client.post(reverse("cadastro"), {**self.DADOS, "password1": senha})
+                self.assertContains(resp, motivo)
+        self.assertFalse(User.objects.exists())
+
+    def test_dois_cadastros_no_mesmo_instante(self):
+        """O outro pedido grava depois da nossa validação: nem erro 500, nem duas contas."""
+        validar = CadastroForm.is_valid
+
+        def outro_grava_em_seguida(form):
+            valido = validar(form)
+            User.objects.create_user("nova@exemplo.com", "nova@exemplo.com", "x")
+            return valido
+
+        # Com o nome de usuário escolhido depois da outra conta (sorteado) e antes (igual)
+        for nome in (CadastroForm._nome_de_usuario, lambda form: "nova@exemplo.com"):
+            User.objects.all().delete()
+            with (
+                patch.object(CadastroForm, "is_valid", outro_grava_em_seguida),
+                patch.object(CadastroForm, "_nome_de_usuario", nome),
+            ):
+                resp = self.client.post(reverse("cadastro"), self.DADOS)
+            self.assertContains(resp, "Já existe uma conta com este e-mail.")
+            self.assertEqual(User.objects.count(), 1)
+
     def test_e_mail_igual_ao_nome_de_usuario_de_outra_conta(self):
         User.objects.create_user("nova@exemplo.com", "outro@exemplo.com", "x")
         self.client.post(reverse("cadastro"), self.DADOS)
@@ -90,7 +127,6 @@ class CadastroSemNomeDeUsuarioTest(TestCase):
             **self.DADOS,
             "email": "joaquimsilva@exemplo.com",
             "password1": "joaquimsilva",
-            "password2": "joaquimsilva",
         }
         resp = self.client.post(reverse("cadastro"), dados)
         self.assertEqual(resp.status_code, 200)
@@ -101,3 +137,19 @@ class CadastroSemNomeDeUsuarioTest(TestCase):
         self.client.post(reverse("onboarding"), {"nome": "Studio"})
         resp = self.client.get(reverse("configuracoes"))
         self.assertContains(resp, "Conta <strong>Nova@exemplo.com</strong>")
+
+
+class CriarNegocioTest(TestCase):
+    def test_nomes_iguais_em_contas_diferentes(self):
+        for n in range(3):
+            self.client.force_login(User.objects.create_user(f"dono{n}"))
+            self.assertRedirects(self.client.post(reverse("onboarding"), {"nome": "Escolinha do Zé"}), "/")
+        slugs = set(Organizacao.objects.values_list("slug", flat=True))
+        self.assertEqual(len(slugs), 3)
+        self.assertIn("escolinha-do-ze", slugs)
+
+    def test_nome_sem_letras_ou_comprido(self):
+        for n, nome in enumerate(("⚽⚽", "Escola " * 17)):
+            dono = User.objects.create_user(f"dono{n}")
+            self.assertTrue(Organizacao.criar(nome, dono).slug)
+            self.assertEqual(Membro.objects.get(usuario=dono).papel, "dono")

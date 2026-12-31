@@ -56,6 +56,23 @@ form textarea:focus {
 form div {
   margin-bottom: 0.75rem;
 }
+/* Senha com o botão "Mostrar" dentro do campo (static/js/app.js) */
+.campo-senha {
+  position: relative;
+  display: block;
+}
+form .campo-senha input:not([type=checkbox]) {
+  padding-right: 5rem;
+}
+.campo-senha button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: calc(100% - 0.25rem);
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  color: #4b5563;
+}
 form label {
   font-size: 0.875rem;
   color: #374151;

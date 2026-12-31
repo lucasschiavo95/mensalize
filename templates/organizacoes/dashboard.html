@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% block title %}Painel · Mensalize{% endblock %}
 {% load dinheiro %}
 {% block content %}
 {% if passos %}
 <section class="mb-8 rounded-xl bg-white p-5 shadow-sm" aria-labelledby="primeiros-passos">
   <h1 id="primeiros-passos" class="text-xl font-semibold">Primeiros passos</h1>
-  <p class="mt-1 text-sm text-gray-600">Três passos e a primeira cobrança sai sozinha.{% if passos|length > 3 %} O quarto é opcional.{% endif %}</p>
+  <p class="mt-1 text-sm text-gray-600">Três passos e a primeira cobrança sai sozinha.{% if passos|length > 3 %} O quarto é opcional.{% endif %} Ficou com dúvida? Veja a <a href="{% url 'ajuda' %}" class="underline">Ajuda</a>.</p>
   <ol class="mt-4 space-y-3">
     {% for p in passos %}
     <li class="flex items-start gap-3">
@@ -69,7 +70,7 @@
         <span class="truncate">{{ c.matricula.aluno }}</span>
         <span class="whitespace-nowrap text-gray-600">{{ c.valor_centavos|reais }} · {{ c.vencimento|date:"d/m" }}</span>
       </a></li>
-      {% empty %}<li class="p-3 text-sm text-gray-500">Nenhuma cobrança pendente.</li>{% endfor %}
+      {% empty %}<li class="p-3 text-sm text-gray-600">{% include "financeiro/_sem_cobranca.html" with status="pendente" %}</li>{% endfor %}
     </ul>
   </section>
 </div>

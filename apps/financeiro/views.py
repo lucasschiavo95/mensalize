@@ -20,6 +20,7 @@ from .services import (
     dar_baixa_manual,
     desfazer_baixa,
     editar_cobranca,
+    proxima_a_sair,
     reabrir_cobranca,
 )
 from .whatsapp import por_link_whatsapp
@@ -42,7 +43,10 @@ def cobrancas_lista(request):
         cobrancas = cobrancas.filter(status=status)
     cobrancas = paginar(request, cobrancas)
     por_link_whatsapp(request, cobrancas)
-    return render(request, "financeiro/cobrancas.html", {"cobrancas": cobrancas, "status": status})
+    contexto = {"cobrancas": cobrancas, "status": status}
+    if not cobrancas and status in ("", Cobranca.Status.PENDENTE):
+        contexto["proxima"] = proxima_a_sair(request.organizacao)
+    return render(request, "financeiro/cobrancas.html", contexto)
 
 
 def _linha(request, cobranca, aviso="", passo="", form=None):

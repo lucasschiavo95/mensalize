@@ -1,5 +1,8 @@
+import secrets
+
 from django.conf import settings
-from django.db import models
+from django.db import IntegrityError, models, transaction
+from django.utils.text import slugify
 
 from . import chave_pix
 
@@ -21,6 +24,21 @@ class Organizacao(models.Model):
 
     def __str__(self):
         return self.nome
+
+    @classmethod
+    def criar(cls, nome, dono):
+        """O negócio e o seu dono. O slug sai do nome; se já existir, ganha um final sorteado."""
+        base = slugify(nome)[:40] or "org"
+        slug = base
+        while True:
+            try:
+                with transaction.atomic():
+                    org = cls.objects.create(nome=nome, slug=slug)
+                break
+            except IntegrityError:
+                slug = f"{base}-{secrets.token_hex(3)}"
+        Membro.objects.create(organizacao=org, usuario=dono, papel=Membro.Papel.DONO)
+        return org
 
     @property
     def email_do_dono(self) -> str:

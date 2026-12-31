@@ -66,3 +66,25 @@ document.addEventListener("click", async (evento) => {
   botao.textContent = copiou ? botao.dataset.copiado : "Segure o dedo no texto acima e toque em Copiar";
   if (copiou) setTimeout(() => (botao.textContent = botao.dataset.rotulo), 4000);
 });
+
+// Campo de senha com "Mostrar", para conferir o que foi digitado. Sem JavaScript, fica o
+// campo comum.
+document.querySelectorAll("input[type=password]").forEach((campo) => {
+  const comFoco = document.activeElement === campo;
+  const caixa = document.createElement("span");
+  caixa.className = "campo-senha";
+  const botao = document.createElement("button");
+  campo.replaceWith(caixa);
+  caixa.append(campo, botao);
+  botao.type = "button";
+  const rotular = (visivel) => {
+    campo.type = visivel ? "text" : "password";
+    botao.textContent = visivel ? "Ocultar" : "Mostrar";
+    botao.setAttribute("aria-label", visivel ? "Ocultar senha" : "Mostrar senha");
+  };
+  rotular(false);
+  botao.addEventListener("click", () => rotular(campo.type === "password"));
+  // Enviada à mostra, o navegador guardaria a senha como texto comum nas sugestões
+  campo.form.addEventListener("submit", () => rotular(false));
+  if (comFoco) campo.focus();
+});

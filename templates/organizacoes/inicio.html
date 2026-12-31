@@ -11,7 +11,7 @@
   <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Mensalidade cobrada no automático</h1>
   <p class="mt-4 text-lg text-gray-600">
     Para quem cobra mensalidade de alunos: o Mensalize gera a cobrança de cada um todo mês,
-    manda o link do Pix e dá baixa sozinho quando o pagamento cai.
+    {% if pix_automatico %}manda o link do Pix e dá baixa sozinho quando o pagamento cai.{% else %}com a sua chave Pix, manda os lembretes e mostra quem ainda não pagou.{% endif %}
   </p>
   <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
     <a href="{% url 'cadastro' %}" class="principal px-6 py-3 font-medium">Criar conta</a>
@@ -22,7 +22,7 @@
 {# No celular, a tela do celular: a do computador, encolhida, fica ilegível #}
 <picture>
   <source media="(max-width: 639px)" srcset="{% static 'img/painel-celular.png' %}" width="390" height="640">
-  <img src="{% static 'img/painel.png' %}" width="1200" height="806"
+  <img src="{% static 'img/painel.png' %}" width="1200" height="760"
        alt="Painel do Mensalize com o resumo do mês e as cobranças em atraso"
        class="mx-auto mt-10 sm:mt-14 w-full max-w-sm sm:max-w-none h-auto rounded-xl shadow-lg border border-gray-200">
 </picture>
@@ -38,12 +38,17 @@
     <li class="bg-white p-5 rounded-xl shadow-sm">
       <p class="text-sm font-semibold text-gray-500">2</p>
       <p class="font-semibold mt-1">A cobrança sai sozinha</p>
-      <p class="text-sm text-gray-600 mt-1">Todo mês, com o link do Pix para mandar no WhatsApp e lembretes por e-mail.</p>
+      <p class="text-sm text-gray-600 mt-1">Todo mês, com {% if pix_automatico %}o link do Pix{% else %}a sua chave Pix{% endif %} para mandar no WhatsApp e lembretes por e-mail.</p>
     </li>
     <li class="bg-white p-5 rounded-xl shadow-sm">
       <p class="text-sm font-semibold text-gray-500">3</p>
+      {% if pix_automatico %}
       <p class="font-semibold mt-1">Pagou, deu baixa</p>
       <p class="text-sm text-gray-600 mt-1">O Mercado Pago confirma e a cobrança fica paga, sem você conferir extrato.</p>
+      {% else %}
+      <p class="font-semibold mt-1">Recebeu? Marque como paga</p>
+      <p class="text-sm text-gray-600 mt-1">Toque em "Dar baixa", e os lembretes param. Quem não pagou aparece no painel.</p>
+      {% endif %}
     </li>
   </ol>
 </section>
@@ -53,13 +58,13 @@
     <h2 class="text-2xl font-semibold mb-4">Menos tempo cobrando, mais tempo dando aula</h2>
     <ul class="space-y-3 text-gray-700">
       <li><strong>Quem está em atraso, num olhar.</strong> O painel mostra o recebido no mês, o que falta e quem deve.</li>
-      <li><strong>O dinheiro cai na sua conta.</strong> O Pix é gerado na sua conta do Mercado Pago; o Mensalize não toca no dinheiro.</li>
+      <li><strong>O dinheiro cai na sua conta.</strong> {% if pix_automatico %}O Pix é gerado na sua conta do Mercado Pago{% else %}Quem paga usa a sua chave Pix, de qualquer banco{% endif %}; o Mensalize não toca no dinheiro.</li>
       <li><strong>Lembretes sem constrangimento.</strong> E-mail antes do vencimento, no dia e depois, só para quem ainda não pagou.</li>
-      <li><strong>Pagou em dinheiro?</strong> Dê baixa manual em um clique (e desfaça, se errar).</li>
+      <li><strong>Pagou em dinheiro?</strong> Dê baixa{% if pix_automatico %} manual{% endif %} em dois toques (e desfaça, se errar).</li>
       <li><strong>Funciona no celular</strong>, para você e para quem paga.</li>
     </ul>
   </div>
-  <img src="{% static 'img/pix-celular.png' %}" width="390" height="844" loading="lazy"
+  <img src="{% if pix_automatico %}{% static 'img/pix-celular.png' %}{% else %}{% static 'img/chave-celular.png' %}{% endif %}" width="390" height="{% if pix_automatico %}844{% else %}620{% endif %}" loading="lazy"
        alt="Página de pagamento por Pix que o aluno abre no celular"
        class="mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
 </section>
@@ -69,8 +74,9 @@
   <div class="space-y-3">
     <details class="bg-white rounded-xl shadow-sm">
       <summary class="font-medium cursor-pointer p-4">O dinheiro passa pelo Mensalize?</summary>
-      <p class="text-sm text-gray-600 px-4 pb-4">Não. O Pix vai direto para a sua conta do Mercado Pago ou para a sua chave Pix.</p>
+      <p class="text-sm text-gray-600 px-4 pb-4">Não. O Pix vai direto para {% if pix_automatico %}a sua conta do Mercado Pago ou para {% endif %}a sua chave Pix.</p>
     </details>
+    {% if pix_automatico %}
     <details class="bg-white rounded-xl shadow-sm">
       <summary class="font-medium cursor-pointer p-4">Preciso ter conta no Mercado Pago?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Só para o Pix com baixa automática. Sem ela, você cadastra a sua chave Pix, que vai junto na cobrança, e dá baixa quando receber.</p>
@@ -79,6 +85,16 @@
       <summary class="font-medium cursor-pointer p-4">Tem tarifa no Pix?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Quem cobra a tarifa do Pix recebido é o Mercado Pago, conforme o seu contrato com ele. Confira no app do Mercado Pago.</p>
     </details>
+    {% else %}
+    <details class="bg-white rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer p-4">Preciso de conta em algum banco específico?</summary>
+      <p class="text-sm text-gray-600 px-4 pb-4">Não. Você cadastra a sua chave Pix, de qualquer banco, e ela vai junto em cada cobrança.</p>
+    </details>
+    <details class="bg-white rounded-xl shadow-sm">
+      <summary class="font-medium cursor-pointer p-4">Como sei quem já pagou?</summary>
+      <p class="text-sm text-gray-600 px-4 pb-4">Você confere o Pix no app do seu banco e toca em "Dar baixa". A partir daí a cobrança conta como paga, e os lembretes dela param.</p>
+    </details>
+    {% endif %}
     <details class="bg-white rounded-xl shadow-sm">
       <summary class="font-medium cursor-pointer p-4">E os dados dos meus alunos?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Cada negócio só enxerga os próprios dados, o acesso é por conexão segura e nada é usado para propaganda. Veja a <a href="{% url 'privacidade' %}" class="underline">política de privacidade</a>.</p>

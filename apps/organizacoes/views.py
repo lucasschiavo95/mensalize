@@ -3,22 +3,24 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, PasswordResetConfirmView, PasswordResetView
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.text import slugify
 
 from apps.alunos.models import Aluno, Matricula, Plano
 from apps.financeiro.gateways import mercadopago
 from apps.financeiro.models import Cobranca
+from apps.financeiro.services import proxima_a_sair
 from apps.financeiro.whatsapp import por_link_whatsapp, tem_pix
 
 from .decorators import requer_organizacao
-from .forms import CadastroForm, EntrarForm, OnboardingForm
-from .models import TERMOS_VERSAO, Membro, Organizacao
+from .forms import CadastroForm, EntrarForm, NovaSenhaForm, OnboardingForm
+from .models import TERMOS_VERSAO, Organizacao
 from .seguranca import limpar_falhas, login_bloqueado, nome_de_login, pode_pedir_nova_senha
 
 
@@ -64,6 +66,8 @@ class EsqueciSenhaView(PasswordResetView):
 
 
 class NovaSenhaView(PasswordResetConfirmView):
+    form_class = NovaSenhaForm
+
     def form_valid(self, form):
         resposta = super().form_valid(form)
         # quem trocou a senha pelo e-mail não continua bloqueado pelas tentativas erradas
@@ -77,9 +81,15 @@ class NovaSenhaView(PasswordResetConfirmView):
 def cadastro(request):
     form = CadastroForm(request.POST or None)
     if form.is_valid():
-        usuario = form.save()
-        login(request, usuario)
-        return redirect("onboarding")
+        try:
+            with transaction.atomic():
+                usuario = form.save()
+        except IntegrityError:
+            # Outro pedido criou a conta neste instante: valida de novo, e o e-mail já aparece em uso
+            form = CadastroForm(request.POST)
+        else:
+            login(request, usuario)
+            return redirect("onboarding")
     return render(request, "registration/cadastro.html", {"form": form})
 
 
@@ -89,14 +99,10 @@ def onboarding(request):
         return redirect("dashboard")
     form = OnboardingForm(request.POST or None)
     if form.is_valid():
-        nome = form.cleaned_data["nome"]
-        base = slugify(nome) or "org"
-        slug, n = base, 1
-        while Organizacao.objects.filter(slug=slug).exists():
-            n += 1
-            slug = f"{base}-{n}"
-        org = Organizacao.objects.create(nome=nome, slug=slug)
-        Membro.objects.create(organizacao=org, usuario=request.user, papel=Membro.Papel.DONO)
+        # Um pedido de cada vez por pessoa: dois ao mesmo tempo criariam dois negócios
+        dono = User.objects.select_for_update().get(pk=request.user.pk)
+        if not dono.membros.exists():
+            Organizacao.criar(form.cleaned_data["nome"], dono)
         return redirect("dashboard")
     return render(request, "organizacoes/onboarding.html", {"form": form})
 
@@ -104,8 +110,21 @@ def onboarding(request):
 def inicio(request):
     """Página inicial: apresentação para quem não está logado; painel para quem está."""
     if not request.user.is_authenticated:
-        return render(request, "organizacoes/inicio.html")
+        # Só promete a baixa automática quando dá para conectar o Mercado Pago
+        return render(request, "organizacoes/inicio.html", {"pix_automatico": mercadopago.configurado()})
     return dashboard(request)
+
+
+def ajuda(request):
+    return render(
+        request,
+        "organizacoes/ajuda.html",
+        {
+            "pix_automatico": mercadopago.configurado(),
+            "contato_email": settings.CONTATO_EMAIL,
+            "antecedencia": settings.DIAS_ANTECEDENCIA_COBRANCA,
+        },
+    )
 
 
 def _pagina_legal(template):
@@ -145,7 +164,7 @@ def dashboard(request):
     resumo |= vencidas.aggregate(
         atrasado=Sum("valor_centavos", default=0), inadimplentes=Count("matricula__aluno", distinct=True)
     )
-    proximas = (
+    proximas = list(
         cobrancas.pendentes()
         .filter(vencimento__gte=hoje)
         .select_related("matricula__aluno")
@@ -165,6 +184,7 @@ def dashboard(request):
             "resumo": resumo,
             "vencidas": vencidas_lista,
             "proximas": proximas,
+            "proxima": None if proximas else proxima_a_sair(request.organizacao),
             "passos": passos,
             # Enquanto há primeiros passos, o convite ao Mercado Pago é o passo 4
             "convidar_mercadopago": mp_disponivel and not com_pix and not passos,

@@ -14,6 +14,19 @@ class PaginaInicialTest(TestCase):
         self.assertContains(resp, f'href="{reverse("login")}"')
         self.assertContains(resp, f'href="{reverse("privacidade")}"')
 
+    @override_settings(MERCADOPAGO_CLIENT_ID="", MERCADOPAGO_CLIENT_SECRET="")
+    def test_sem_mercado_pago_nao_promete_baixa_automatica(self):
+        for url in ("/", "/ajuda/"):
+            resp = self.client.get(url)
+            for promessa in ("Mercado Pago", "baixa sozinho", "baixa automática", "pix-celular"):
+                self.assertNotContains(resp, promessa)
+        self.assertContains(self.client.get("/"), "com a sua chave Pix")
+
+    @override_settings(MERCADOPAGO_CLIENT_ID="1", MERCADOPAGO_CLIENT_SECRET="x")
+    def test_com_mercado_pago_promete(self):
+        self.assertContains(self.client.get("/"), "dá baixa sozinho quando o pagamento cai")
+        self.assertContains(self.client.get("/ajuda/"), "dá baixa sozinho")
+
     def test_quem_esta_logado_ve_o_painel(self):
         user = User.objects.create_user("dono", password="senha-forte-123")
         org = Organizacao.objects.create(nome="Negócio", slug="negocio")
@@ -28,7 +41,7 @@ class PaginaInicialTest(TestCase):
         self.assertRedirects(self.client.get("/"), reverse("onboarding"))
 
     def test_imagens_existem(self):
-        for caminho in ("img/painel.png", "img/pix-celular.png"):
+        for caminho in ("img/painel.png", "img/painel-celular.png", "img/pix-celular.png", "img/chave-celular.png"):
             with self.subTest(caminho=caminho):
                 from django.contrib.staticfiles import finders
 
@@ -61,7 +74,6 @@ class AceiteNoCadastroTest(TestCase):
     DADOS = {
         "email": "nova@exemplo.com",
         "password1": "Senha-bem-forte-123",
-        "password2": "Senha-bem-forte-123",
     }
 
     def test_sem_aceite_nao_cria_conta(self):

@@ -9,6 +9,7 @@ from apps.financeiro import views as financeiro
 from apps.financeiro import views_dados as dados
 from apps.financeiro import views_mercadopago as mp
 from apps.organizacoes import views as org
+from apps.organizacoes.forms import AlterarSenhaForm
 
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
@@ -18,11 +19,12 @@ urlpatterns = [
     path("senha/esqueci/enviado/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
     path("senha/nova/<uidb64>/<token>/", org.NovaSenhaView.as_view(), name="password_reset_confirm"),
     path("senha/nova/pronto/", auth_views.PasswordResetCompleteView.as_view(), name="password_reset_complete"),
-    path("senha/alterar/", auth_views.PasswordChangeView.as_view(), name="password_change"),
+    path("senha/alterar/", auth_views.PasswordChangeView.as_view(form_class=AlterarSenhaForm), name="password_change"),
     path("senha/alterar/pronto/", auth_views.PasswordChangeDoneView.as_view(), name="password_change_done"),
     path("cadastro/", org.cadastro, name="cadastro"),
     path("comecar/", org.onboarding, name="onboarding"),
     path("", org.inicio, name="dashboard"),
+    path("ajuda/", org.ajuda, name="ajuda"),
     path("termos/", org.termos, name="termos"),
     path("privacidade/", org.privacidade, name="privacidade"),
     path("alunos/", alunos.alunos_lista, name="alunos_lista"),

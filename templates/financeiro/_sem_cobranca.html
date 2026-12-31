@@ -1,0 +1,4 @@
+{% load dinheiro %}{% comment %}
+Lista de cobranças vazia. status: o filtro atual. proxima: a que a rotina vai criar
+(services.proxima_a_sair); sem isso, quem acabou de matricular acha que algo deu errado.
+{% endcomment %}{% if status == "vencidas" %}Nenhuma cobrança vencida.{% elif status == "paga" %}Nenhuma cobrança paga ainda.{% elif status == "cancelada" %}Nenhuma cobrança cancelada.{% elif proxima %}Nenhuma cobrança pendente agora. A próxima aparece aqui em <strong>{{ proxima.sai_em|date:"d/m" }}</strong>: {{ proxima.matricula.aluno }}, {{ proxima.matricula.valor_mensal_centavos|reais }}, com vencimento em {{ proxima.vencimento|date:"d/m" }}.{% elif status == "pendente" %}Nenhuma cobrança pendente.{% else %}Nenhuma cobrança ainda. Elas saem sozinhas, todo mês, para cada aluno matriculado num plano. <a href="{% url 'alunos_lista' %}" class="underline text-gray-900">Ver alunos</a>{% endif %}

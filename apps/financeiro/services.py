@@ -46,6 +46,40 @@ def quando_gera(vencimento: date) -> date:
     return vencimento - timedelta(days=settings.DIAS_ANTECEDENCIA_COBRANCA)
 
 
+def _a_cobrar(matriculas):
+    """Matrículas que geram cobrança: ativas, de aluno ativo."""
+    return (
+        matriculas.filter(status=Matricula.Status.ATIVA, aluno__ativo=True)
+        .select_related("plano", "aluno")
+        .annotate(ultima_competencia=Max("cobrancas__competencia"))
+    )
+
+
+def _vencimento_a_gerar(matricula) -> date | None:
+    """Vencimento da próxima cobrança a criar (de uma matrícula de _a_cobrar), ou None se já acabou."""
+    m = matricula
+    inicio = max(m.inicio, m.cobrar_a_partir_de or m.inicio)
+    if m.ultima_competencia:
+        # mês seguinte ao da última cobrança, a partir do dia 1
+        inicio = max(inicio, _mes_seguinte(m.ultima_competencia, 1))
+    vencimento = proximo_vencimento(m.dia_vencimento, inicio)
+    return None if m.fim and vencimento > m.fim else vencimento
+
+
+def proxima_a_sair(organizacao) -> dict | None:
+    """A próxima cobrança que a rotina vai criar. Explica uma lista vazia a quem acabou de
+    matricular: a cobrança só aparece alguns dias antes do vencimento."""
+    previstas = [(v, m) for m in _a_cobrar(Matricula.objects.da(organizacao)) if (v := _vencimento_a_gerar(m))]
+    if not previstas:
+        return None
+    vencimento, matricula = min(previstas, key=lambda p: (p[0], p[1].pk))
+    return {
+        "matricula": matricula,
+        "vencimento": vencimento,
+        "sai_em": max(quando_gera(vencimento), timezone.localdate()),
+    }
+
+
 def gerar_cobrancas(hoje: date | None = None, matriculas=None) -> int:
     """Cria as cobranças que vencem até hoje + antecedência, inclusive meses perdidos.
 
@@ -65,20 +99,15 @@ def gerar_cobrancas(hoje: date | None = None, matriculas=None) -> int:
     limite = hoje + timedelta(days=settings.DIAS_ANTECEDENCIA_COBRANCA)
     criadas = 0
 
-    matriculas = (
-        (Matricula.objects.all() if matriculas is None else matriculas)
-        .filter(status=Matricula.Status.ATIVA, aluno__ativo=True)
-        .select_related("plano")
-        .annotate(ultima_competencia=Max("cobrancas__competencia"))
-    )
-    for m in matriculas.iterator():
-        inicio = max(m.inicio, m.cobrar_a_partir_de or m.inicio)
-        if m.ultima_competencia:
-            # mês seguinte ao da última cobrança, a partir do dia 1
-            inicio = max(inicio, _mes_seguinte(m.ultima_competencia, 1))
-        vencimento = proximo_vencimento(m.dia_vencimento, inicio)
+    for m in _a_cobrar(Matricula.objects.all() if matriculas is None else matriculas).iterator():
+        vencimento = _vencimento_a_gerar(m)
         meses = 0
-        while vencimento <= limite and (not m.fim or vencimento <= m.fim) and meses < MAX_MESES_POR_EXECUCAO:
+        while (
+            vencimento
+            and vencimento <= limite
+            and (not m.fim or vencimento <= m.fim)
+            and meses < MAX_MESES_POR_EXECUCAO
+        ):
             try:
                 with transaction.atomic():
                     Cobranca.objects.create(
