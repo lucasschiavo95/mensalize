@@ -41,7 +41,8 @@ class PaginaInicialTest(TestCase):
         self.assertRedirects(self.client.get("/"), reverse("onboarding"))
 
     def test_imagens_existem(self):
-        for caminho in ("img/painel.png", "img/painel-celular.png", "img/pix-celular.png", "img/chave-celular.png"):
+        nomes = ("painel", "painel-celular", "pix-celular", "chave-celular")
+        for caminho in [f"img/{nome}{modo}.png" for nome in nomes for modo in ("", "-escuro")]:
             with self.subTest(caminho=caminho):
                 from django.contrib.staticfiles import finders
 

@@ -53,7 +53,7 @@ def pagamento_mp(pid="555", status="pending", valor=140.0, ref="cobranca:1", apr
         "transaction_amount": valor,
         "external_reference": ref,
         "date_approved": aprovado_em,
-        "date_of_expiration": "2026-12-30T23:59:59.000-03:00",
+        "date_of_expiration": (timezone.localtime() + timedelta(days=20)).isoformat(timespec="milliseconds"),
         "point_of_interaction": {"transaction_data": {"qr_code": "00020126...PIX", "qr_code_base64": "iVBORw0KGgo="}},
     }
 

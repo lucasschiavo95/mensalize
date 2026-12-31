@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %} · Mensalize{% endblock %}
 {% block content %}
-<div class="max-w-lg bg-white p-6 rounded-xl shadow-sm">
+<div class="max-w-lg bg-superficie p-6 rounded-xl shadow-cartao">
   <h1 class="text-xl font-semibold {% if aluno %}mb-4{% else %}mb-1{% endif %}">{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %}</h1>
   {% if not aluno %}<p class="text-sm text-gray-600 mb-4">Tem muitos alunos? <a href="{% url 'alunos_importar' %}" class="underline text-gray-900">Importe uma lista</a>.</p>{% endif %}
   <form method="post">{% csrf_token %}

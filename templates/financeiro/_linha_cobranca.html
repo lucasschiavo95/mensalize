@@ -11,13 +11,13 @@ No celular e em tablet pequeno a linha vira um cartão (flex): nome e valor em c
     {% else %}
       <a href="{% url 'aluno_detalhe' c.matricula.aluno_id %}" class="-my-3 inline-block py-3 font-medium md:font-normal hover:underline">{{ c.matricula.aluno }}</a>
     {% endif %}
-    <span class="block md:hidden text-xs text-gray-500 mt-0.5">{% if c.vencida %}Venceu{% else %}Vence{% endif %} {{ c.vencimento|date:"d/m" }} · {% include "financeiro/_status_cobranca.html" %}</span>
+    <span class="block md:hidden text-xs text-gray-500 mt-0.5">{% if c.vencida %}Venceu{% else %}Vence{% endif %} {{ c.vencimento|date:"d/m" }} {% include "financeiro/_status_cobranca.html" %}</span>
     {% with ultimo=c.ultimo_lembrete_em %}{% if ultimo %}<span class="block text-xs text-gray-500 mt-0.5">Lembrete enviado {{ ultimo|date:"d/m" }}</span>{% endif %}{% endwith %}
     {% if c.pago_em_dobro_em %}<span class="block text-xs text-red-700 mt-1">Paga duas vezes: também por Pix em {{ c.pago_em_dobro_em|date:"d/m" }}. Devolva um dos valores.</span>{% endif %}
     {% if aviso %}<span class="block text-xs text-red-700 mt-1">{{ aviso }}</span>{% endif %}
   </td>
   <td class="p-3 hidden md:table-cell whitespace-nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
-  <td class="p-3 whitespace-nowrap font-medium md:font-normal">{{ c.valor_centavos|reais }}</td>
+  <td class="p-3 whitespace-nowrap font-medium tabular-nums md:font-normal">{{ c.valor_centavos|reais }}</td>
   <td class="p-3 hidden md:table-cell">{% include "financeiro/_status_cobranca.html" %}</td>
   <td class="w-full md:w-auto md:p-3 md:text-right md:whitespace-nowrap">
     {% if c.status == "pendente" and passo == "editar" %}
@@ -38,7 +38,7 @@ No celular e em tablet pequeno a linha vira um cartão (flex): nome e valor em c
       {# Segundo passo do "Dar baixa": quando e como o dinheiro chegou. O Pix pelo Mercado Pago dá baixa sozinho. #}
       <span class="flex w-full items-center gap-2 md:justify-end">
         <label for="recebido-{{ c.pk }}" class="text-sm text-gray-700">Recebeu em</label>
-        <input type="date" id="recebido-{{ c.pk }}" name="recebido_em" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" class="min-h-9 rounded-lg border border-gray-300 bg-white px-2 text-base md:text-sm pointer-coarse:min-h-11">
+        <input type="date" id="recebido-{{ c.pk }}" name="recebido_em" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" class="min-h-9 rounded-lg border border-campo bg-superficie px-2 text-base md:text-sm pointer-coarse:min-h-11">
       </span>
       <span id="forma-{{ c.pk }}" class="w-full text-sm text-gray-700 md:w-auto">Recebeu como?</span>
       <button class="acao" autofocus aria-describedby="forma-{{ c.pk }}" hx-post="{% url 'cobranca_baixa' c.pk %}" hx-vals='{"forma": "dinheiro", "contexto": "{{ contexto }}"}'

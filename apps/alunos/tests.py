@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -89,7 +89,9 @@ class MatriculaEditarTest(TestCase):
         d.update(kw)
         return d
 
-    def test_mudanca_vale_so_para_proximas_cobrancas(self):
+    # Salvar também roda a rotina: sem fixar a data, a partir de janeiro ela já criaria a de janeiro
+    @patch("django.utils.timezone.now", return_value=datetime(2026, 12, 5, 15, tzinfo=UTC))
+    def test_mudanca_vale_so_para_proximas_cobrancas(self, _now):
         gerar_cobrancas(date(2026, 12, 5))
         resp = self.client.post(self.url, self.dados())
         self.assertRedirects(resp, reverse("aluno_detalhe", args=[self.m.aluno_id]))

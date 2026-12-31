@@ -4,7 +4,7 @@
 {# A ajuda é para o dono do negócio, não para quem paga #}
 {% block link_ajuda %}{% endblock %}
 {% block content %}
-<div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm text-center">
+<div class="max-w-sm mx-auto bg-superficie p-6 rounded-xl shadow-cartao text-center">
   {# Quem paga precisa reconhecer para quem está pagando: o nome do negócio vem primeiro #}
   <div class="flex items-center justify-center gap-2">
     <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-full bg-marca-claro font-semibold text-marca-texto">{{ c.organizacao.nome|first|upper }}</span>
@@ -19,7 +19,7 @@
     <div class="mt-6 border-t border-gray-200 pt-5">
       <h2 class="font-semibold">Pague com Pix</h2>
       {% if c.pix_qr_code_base64 %}
-        <img src="data:image/png;base64,{{ c.pix_qr_code_base64 }}" alt="QR Code Pix" class="mx-auto mt-3 w-56 h-56">
+        <img src="data:image/png;base64,{{ c.pix_qr_code_base64 }}" alt="QR Code Pix" class="mx-auto mt-3 size-60 rounded-lg bg-white p-2">
       {% endif %}
       <p class="text-sm text-gray-600 mt-3">Ou copie o código (Pix Copia e Cola)</p>
       <p id="pix" class="select-all break-all border border-gray-300 rounded-lg p-2 mt-1 text-left text-xs">{{ c.pix_copia_cola }}</p>

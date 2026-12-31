@@ -4,45 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Mensalize{% endblock %}</title>
-  {# CSS gerado por scripts/tailwind.py a partir de assets/tailwind.css; htmx 2.0.4 servido daqui mesmo #}
-  <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {# htmx 2.0.4 servido daqui mesmo #}
+  {% include "_cabeca.html" %}
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body class="bg-gray-50 text-gray-900 {% if user.is_authenticated and request.organizacao %}pb-14 sm:pb-0{% endif %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="bg-fundo text-gray-900 {% if user.is_authenticated and request.organizacao %}pb-14 md:pb-0{% endif %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a href="#conteudo" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-20 focus:rounded-lg focus:bg-superficie focus:px-4 focus:py-3 focus:shadow-cartao">Pular para o conteúdo</a>
   {% if user.is_authenticated and request.organizacao %}
   {% comment %}
-    Computador: menu no topo. Celular: só o nome e "Sair" no topo, e as seções numa
+    Computador: menu no topo. Celular e tablet pequeno: só o nome e "Sair" no topo, e as seções numa
     barra fixa embaixo, ao alcance do polegar. Nos dois, a seção atual fica marcada.
   {% endcomment %}
-  <nav class="bg-white border-b border-gray-200" aria-label="Menu principal">
+  <nav class="bg-superficie border-b border-gray-200" aria-label="Menu principal">
     <div class="max-w-5xl mx-auto px-4 py-2 flex items-center gap-x-4 text-sm">
       <a href="{% url 'dashboard' %}" class="min-w-0 font-semibold py-2 pointer-coarse:py-3 truncate">{{ request.organizacao.nome }}</a>
       {% for nome, rotulo, url, curto in menu %}
-      <a href="{{ url }}" class="hidden sm:inline shrink-0 py-2 pointer-coarse:py-3 {% if secao == nome %}text-marca font-medium underline underline-offset-8 decoration-2{% else %}text-gray-600 hover:text-black{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ rotulo }}</a>
+      <a href="{{ url }}" class="hidden md:inline shrink-0 py-2 pointer-coarse:py-3 {% if secao == nome %}text-destaque font-medium underline underline-offset-8 decoration-2{% else %}text-gray-600 hover:text-gray-900{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ rotulo }}</a>
       {% endfor %}
-      <form method="post" action="{% url 'logout' %}" class="ml-auto shrink-0">{% csrf_token %}
-        <button class="text-gray-500 hover:text-black py-2 pl-3 pointer-coarse:min-h-11">Sair</button>
+      <span class="ml-auto"></span>
+      {% include "_botao_tema.html" %}
+      <form method="post" action="{% url 'logout' %}" class="-ml-3 shrink-0">{% csrf_token %}
+        <button class="text-gray-500 hover:text-gray-900 py-2 pl-3 pointer-coarse:min-h-11">Sair</button>
       </form>
     </div>
   </nav>
-  <nav class="sm:hidden fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-gray-200 bg-white text-xs" aria-label="Seções">
+  <nav class="md:hidden fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-gray-200 bg-superficie text-xs" aria-label="Seções">
     {% for nome, rotulo, url, curto in menu %}
-    <a href="{{ url }}" class="flex min-h-14 items-center justify-center border-t-2 px-1 text-center {% if secao == nome %}border-marca font-semibold text-marca{% else %}border-transparent text-gray-600{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{{ curto }}</a>
+    <a href="{{ url }}" class="flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 px-1 text-center {% if secao == nome %}border-destaque font-semibold text-destaque{% else %}border-transparent text-gray-600{% endif %}" {% if secao == nome %}aria-current="page"{% endif %}>{% include "_icone.html" with nome=nome %}{{ curto }}</a>
     {% endfor %}
   </nav>
   {% endif %}
-  <main class="max-w-5xl mx-auto px-4 py-6">
+  <main id="conteudo" tabindex="-1" class="outline-none max-w-5xl mx-auto px-4 py-6">
     {% for m in messages %}
       <div role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" class="mb-4 rounded-lg px-4 py-3 text-sm {% if m.tags == 'error' %}bg-red-50 text-red-800{% elif m.tags == 'info' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{{ m }}</div>
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="max-w-5xl mx-auto px-4 pb-6 flex gap-4 text-xs text-gray-500">
+  <footer class="max-w-5xl mx-auto px-4 pb-6 flex items-center gap-4 text-xs text-gray-500">
     {% block link_ajuda %}<a href="{% url 'ajuda' %}" class="link-solto hover:text-gray-700">Ajuda</a>{% endblock %}
     <a href="{% url 'termos' %}" class="link-solto hover:text-gray-700">Termos de uso</a>
     <a href="{% url 'privacidade' %}" class="link-solto hover:text-gray-700">Privacidade</a>
+    {% if not user.is_authenticated or not request.organizacao %}{% block tema_rodape %}<span class="ml-auto">{% include "_botao_tema.html" %}</span>{% endblock %}{% endif %}
   </footer>
 </body>
 </html>

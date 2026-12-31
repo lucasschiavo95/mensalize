@@ -5,7 +5,7 @@
   <h1 class="text-2xl font-semibold mb-1">Importar alunos</h1>
   <p class="text-sm text-gray-600 mb-4">Cole a lista e confira a prévia. Nada é gravado até você confirmar.</p>
   {# O #previa leva a página direto para a prévia depois de enviar #}
-  <form method="post" action="{% url 'alunos_importar' %}#previa" class="bg-white p-4 sm:p-6 rounded-xl shadow-sm">{% csrf_token %}
+  <form method="post" action="{% url 'alunos_importar' %}#previa" class="bg-superficie p-4 sm:p-6 rounded-xl shadow-cartao">{% csrf_token %}
     {{ form.as_div }}
     {% if matricula_form %}
     <div class="mt-6 border-t border-gray-200 pt-5">

@@ -14,6 +14,12 @@ from .importacao import MAX_LINHAS, conferencia, ler_lista
 from .models import Aluno, Plano
 
 
+def dia_que_vence_ja():
+    """Dia de vencimento com uma cobrança, e só uma, dentro da antecedência, seja qual for a data."""
+    hoje = timezone.localdate()
+    return hoje.day if hoje.day <= 28 else 1
+
+
 class LerListaTest(TestCase):
     def test_colado_da_planilha_com_tabulacao_e_cabecalho(self):
         linhas = ler_lista("Nome\tTelefone\tE-mail\nAna Souza\t11999990000\tana@ex.com\n")
@@ -333,11 +339,11 @@ class ImportarTest(TestCase):
         self.importar("Ana\nBia")
         self.assertEqual(Aluno.objects.filter(organizacao=self.org).count(), 2)  # Bia não duplicou
 
-    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
     def test_matricula_todos_no_plano_e_gera_as_cobrancas_no_prazo(self):
+        dia = dia_que_vence_ja()
         plano = Plano.objects.create(organizacao=self.org, nome="Mensal", valor_centavos=15000)
-        resp = self.importar("Ana\nBia", **{"matricula-plano": plano.pk, "matricula-dia_vencimento": 10})
-        self.assertContains(resp, "2 alunos importados. Matrícula em Mensal, vencimento dia 10")
+        resp = self.importar("Ana\nBia", **{"matricula-plano": plano.pk, "matricula-dia_vencimento": dia})
+        self.assertContains(resp, f"2 alunos importados. Matrícula em Mensal, vencimento dia {dia}")
         self.assertContains(resp, "já estão em Cobranças")
         for aluno in Aluno.objects.all():
             self.assertEqual(aluno.matriculas.get().plano, plano)
@@ -396,14 +402,18 @@ class DesfazerImportacaoTest(TestCase):
         self.antigo = Aluno.objects.create(organizacao=self.org, nome="Antiga")
 
     def importar(self, lista="Ana\nBia", **extra):
-        dados = {"lista": lista, "matricula-plano": self.plano.pk, "matricula-dia_vencimento": 10, **extra}
+        dados = {
+            "lista": lista,
+            "matricula-plano": self.plano.pk,
+            "matricula-dia_vencimento": dia_que_vence_ja(),
+            **extra,
+        }
         conferido = self.client.post(self.url, {**dados, "acao": "previa"}).context["conferido"]
         return self.client.post(self.url, {**dados, "acao": "importar", "conferido": conferido}, follow=True)
 
     def desfazer(self):
         return self.client.post(reverse("alunos_importar_desfazer"), follow=True)
 
-    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
     def test_desfaz_alunos_matriculas_e_cobrancas_da_importacao(self):
         resp = self.importar()
         self.assertContains(resp, "Você acabou de importar 2 alunos.")
@@ -422,7 +432,6 @@ class DesfazerImportacaoTest(TestCase):
         self.importar()
         self.assertEqual(Aluno.objects.count(), 3)
 
-    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
     def test_nao_desfaz_com_cobranca_paga(self):
         self.importar()
         Cobranca.objects.filter(matricula__aluno__nome="Bia").update(status=Cobranca.Status.PAGA)
@@ -431,7 +440,6 @@ class DesfazerImportacaoTest(TestCase):
         self.assertEqual(Aluno.objects.count(), 3)
         self.assertNotContains(resp, "Você acabou de importar")
 
-    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
     def test_nao_desfaz_com_pix_gerado(self):
         for campo in ("gateway_id", "pix_copia_cola"):
             with self.subTest(campo=campo):

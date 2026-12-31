@@ -1,0 +1,26 @@
+{# Filtros e tabela: a parte de Cobranças que a busca troca (htmx) #}
+{% if not comecando %}
+<input type="hidden" name="status" id="status-atual" value="{{ status }}">
+<nav class="flex flex-wrap gap-2 mb-4 text-sm" aria-label="Filtrar por situação">
+  {% for valor, rotulo in filtros %}
+  <a href="{% querystring status=valor|default:None pagina=None %}" class="filtro" {% if status == valor %}aria-current="page"{% endif %}>{{ rotulo }}{% if valor == "vencidas" and total_vencidas %}<span class="ml-1.5 font-semibold tabular-nums">{{ total_vencidas }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+<div class="bg-superficie rounded-xl shadow-cartao overflow-x-auto">
+<table class="w-full text-sm">
+  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de md #}
+  <thead class="hidden md:table-header-group text-left text-gray-500"><tr>
+    <th class="p-3">Aluno</th>
+    <th class="p-3">Vencimento</th>
+    <th class="p-3">Valor</th>
+    <th class="p-3">Status</th>
+    <th class="p-3"><span class="sr-only">Ações</span></th>
+  </tr></thead>
+  <tbody class="divide-y divide-gray-200">
+    {% for c in cobrancas %}{% include "financeiro/_linha_cobranca.html" %}
+    {% empty %}<tr><td colspan="5" class="p-3 text-gray-600">{% include "financeiro/_sem_cobranca.html" %}</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "_paginacao.html" with pagina=cobrancas itens="cobranças" %}

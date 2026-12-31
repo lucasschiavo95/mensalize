@@ -1,10 +1,15 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Mensalize · mensalidades cobradas no automático{% endblock %}
+{# Aqui o botão de modo claro/escuro fica no topo #}
+{% block tema_rodape %}{% endblock %}
 {% block content %}
 <header class="flex items-center justify-between mb-8 sm:mb-12">
   <span class="flex items-center gap-2 text-lg font-semibold"><img src="{% static 'img/logo.svg' %}" width="28" height="28" alt="">Mensalize</span>
-  <a href="{% url 'login' %}" class="link-solto px-2 -mr-2 text-sm text-gray-600 hover:text-black">Entrar</a>
+  <span class="flex items-center gap-2">
+    {% include "_botao_tema.html" %}
+    <a href="{% url 'login' %}" class="link-solto px-2 -mr-2 text-sm text-gray-600 hover:text-gray-900">Entrar</a>
+  </span>
 </header>
 
 <section class="text-center max-w-2xl mx-auto">
@@ -15,14 +20,20 @@
   </p>
   <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
     <a href="{% url 'cadastro' %}" class="principal px-6 py-3 font-medium">Criar conta</a>
-    <a href="{% url 'login' %}" class="border border-gray-300 bg-white rounded-lg px-6 py-3">Já tenho conta</a>
+    <a href="{% url 'login' %}" class="border border-gray-300 bg-superficie rounded-lg px-6 py-3">Já tenho conta</a>
   </div>
 </section>
 
 {# No celular, a tela do celular: a do computador, encolhida, fica ilegível #}
-<picture>
+<picture class="so-claro">
   <source media="(max-width: 639px)" srcset="{% static 'img/painel-celular.png' %}" width="390" height="640">
   <img src="{% static 'img/painel.png' %}" width="1200" height="760"
+       alt="Painel do Mensalize com o resumo do mês e as cobranças em atraso"
+       class="mx-auto mt-10 sm:mt-14 w-full max-w-sm sm:max-w-none h-auto rounded-xl shadow-lg border border-gray-200">
+</picture>
+<picture class="so-escuro">
+  <source media="(max-width: 639px)" srcset="{% static 'img/painel-celular-escuro.png' %}" width="390" height="640">
+  <img src="{% static 'img/painel-escuro.png' %}" width="1200" height="760" loading="lazy"
        alt="Painel do Mensalize com o resumo do mês e as cobranças em atraso"
        class="mx-auto mt-10 sm:mt-14 w-full max-w-sm sm:max-w-none h-auto rounded-xl shadow-lg border border-gray-200">
 </picture>
@@ -30,17 +41,17 @@
 <section class="mt-20">
   <h2 class="text-2xl font-semibold text-center mb-8">Como funciona</h2>
   <ol class="grid sm:grid-cols-3 gap-4">
-    <li class="bg-white p-5 rounded-xl shadow-sm">
+    <li class="bg-superficie p-5 rounded-xl shadow-cartao">
       <p class="text-sm font-semibold text-gray-500">1</p>
       <p class="font-semibold mt-1">Cadastre alunos e planos</p>
       <p class="text-sm text-gray-600 mt-1">Valor, desconto e dia do vencimento de cada um. Já tem tudo numa planilha? É só colar a lista.</p>
     </li>
-    <li class="bg-white p-5 rounded-xl shadow-sm">
+    <li class="bg-superficie p-5 rounded-xl shadow-cartao">
       <p class="text-sm font-semibold text-gray-500">2</p>
       <p class="font-semibold mt-1">A cobrança sai sozinha</p>
       <p class="text-sm text-gray-600 mt-1">Todo mês, com {% if pix_automatico %}o link do Pix{% else %}a sua chave Pix{% endif %} para mandar no WhatsApp e lembretes por e-mail.</p>
     </li>
-    <li class="bg-white p-5 rounded-xl shadow-sm">
+    <li class="bg-superficie p-5 rounded-xl shadow-cartao">
       <p class="text-sm font-semibold text-gray-500">3</p>
       {% if pix_automatico %}
       <p class="font-semibold mt-1">Pagou, deu baixa</p>
@@ -64,45 +75,49 @@
       <li><strong>Funciona no celular</strong>, para você e para quem paga.</li>
     </ul>
   </div>
-  <img src="{% if pix_automatico %}{% static 'img/pix-celular.png' %}{% else %}{% static 'img/chave-celular.png' %}{% endif %}" width="390" height="{% if pix_automatico %}844{% else %}620{% endif %}" loading="lazy"
-       alt="Página de pagamento por Pix que o aluno abre no celular"
-       class="mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
+  {% if pix_automatico %}
+  <img src="{% static 'img/pix-celular.png' %}" width="390" height="844" loading="lazy" alt="Página de pagamento por Pix que o aluno abre no celular" class="so-claro mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
+  <img src="{% static 'img/pix-celular-escuro.png' %}" width="390" height="844" loading="lazy" alt="Página de pagamento por Pix que o aluno abre no celular" class="so-escuro mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
+  {% else %}
+  <img src="{% static 'img/chave-celular.png' %}" width="390" height="620" loading="lazy" alt="Página de pagamento por Pix que o aluno abre no celular" class="so-claro mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
+  <img src="{% static 'img/chave-celular-escuro.png' %}" width="390" height="620" loading="lazy" alt="Página de pagamento por Pix que o aluno abre no celular" class="so-escuro mx-auto w-60 h-auto rounded-2xl shadow-lg border border-gray-200">
+  {% endif %}
 </section>
 
 <section class="mt-20 max-w-2xl mx-auto">
   <h2 class="text-2xl font-semibold text-center mb-6">Perguntas frequentes</h2>
   <div class="space-y-3">
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">O dinheiro passa pelo Mensalize?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Não. O Pix vai direto para {% if pix_automatico %}a sua conta do Mercado Pago ou para {% endif %}a sua chave Pix.</p>
     </details>
     {% if pix_automatico %}
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Preciso ter conta no Mercado Pago?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Só para o Pix com baixa automática. Sem ela, você cadastra a sua chave Pix, que vai junto na cobrança, e dá baixa quando receber.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Tem tarifa no Pix?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Quem cobra a tarifa do Pix recebido é o Mercado Pago, conforme o seu contrato com ele. Confira no app do Mercado Pago.</p>
     </details>
     {% else %}
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Preciso de conta em algum banco específico?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Não. Você cadastra a sua chave Pix, de qualquer banco, e ela vai junto em cada cobrança.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Como sei quem já pagou?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Você confere o Pix no app do seu banco e toca em "Dar baixa". A partir daí a cobrança conta como paga, e os lembretes dela param.</p>
     </details>
     {% endif %}
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">E os dados dos meus alunos?</summary>
       <p class="text-sm text-gray-600 px-4 pb-4">Cada negócio só enxerga os próprios dados, o acesso é por conexão segura e nada é usado para propaganda. Veja a <a href="{% url 'privacidade' %}" class="underline">política de privacidade</a>.</p>
     </details>
   </div>
 </section>
 
-<section class="mt-20 mb-8 text-center bg-white rounded-xl shadow-sm p-8">
+<section class="mt-20 mb-8 text-center bg-superficie rounded-xl shadow-cartao p-8">
   <h2 class="text-2xl font-semibold">Comece agora</h2>
   <p class="text-gray-600 mt-2">Cadastre seus alunos em poucos minutos.</p>
   <a href="{% url 'cadastro' %}" class="mt-6 principal px-6 py-3 font-medium">Criar conta</a>

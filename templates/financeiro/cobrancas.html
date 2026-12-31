@@ -2,28 +2,9 @@
 {% block title %}Cobranças · Mensalize{% endblock %}
 {% block content %}
 <h1 class="text-2xl font-semibold mb-4">Cobranças</h1>
-<div class="flex flex-wrap gap-2 mb-4 text-sm">
-  <a href="?" class="filtro" {% if not status %}aria-current="page"{% endif %}>Todas</a>
-  <a href="?status=pendente" class="filtro" {% if status == 'pendente' %}aria-current="page"{% endif %}>Pendentes</a>
-  <a href="?status=vencidas" class="filtro" {% if status == 'vencidas' %}aria-current="page"{% endif %}>Vencidas</a>
-  <a href="?status=paga" class="filtro" {% if status == 'paga' %}aria-current="page"{% endif %}>Pagas</a>
-  <a href="?status=cancelada" class="filtro" {% if status == 'cancelada' %}aria-current="page"{% endif %}>Canceladas</a>
-</div>
-<div class="bg-white rounded-xl shadow-sm overflow-x-auto">
-<table class="w-full text-sm">
-  {# No celular as linhas viram cartões, sem colunas: o cabeçalho só aparece a partir de md #}
-  <thead class="hidden md:table-header-group text-left text-gray-500"><tr>
-    <th class="p-3">Aluno</th>
-    <th class="p-3">Vencimento</th>
-    <th class="p-3">Valor</th>
-    <th class="p-3">Status</th>
-    <th class="p-3"><span class="sr-only">Ações</span></th>
-  </tr></thead>
-  <tbody class="divide-y divide-gray-200">
-    {% for c in cobrancas %}{% include "financeiro/_linha_cobranca.html" %}
-    {% empty %}<tr><td colspan="5" class="p-3 text-gray-600">{% include "financeiro/_sem_cobranca.html" %}</td></tr>{% endfor %}
-  </tbody>
-</table>
-</div>
-{% include "_paginacao.html" with pagina=cobrancas itens="cobranças" %}
+{% if not comecando %}
+<input type="search" name="q" value="{{ busca }}" placeholder="Buscar por aluno…" aria-label="Buscar cobranças por aluno" class="busca"
+       hx-get="{% url 'cobrancas_lista' %}" hx-trigger="input changed delay:300ms, search" hx-include="#status-atual" hx-target="#lista" hx-replace-url="true">
+{% endif %}
+<div id="lista">{% include "financeiro/_lista_cobrancas.html" %}</div>
 {% endblock %}

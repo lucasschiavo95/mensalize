@@ -8,7 +8,7 @@
   <p class="mb-6 rounded-xl bg-marca-claro text-marca-texto px-4 py-3 text-sm">Não achou a resposta? Escreva para <a href="mailto:{{ contato_email }}?subject=Ajuda%20com%20o%20Mensalize" class="underline break-words">{{ contato_email }}</a>.</p>
   {% endif %}
   <div class="space-y-3 text-sm">
-    <details class="bg-white rounded-xl shadow-sm" open>
+    <details class="bg-superficie rounded-xl shadow-cartao" open>
       <summary class="font-medium cursor-pointer p-4">Por onde eu começo?</summary>
       <ol class="list-decimal space-y-1 pl-9 pr-4 pb-4 text-gray-600">
         <li>Em <strong>Planos</strong>, crie um plano com o valor da mensalidade.</li>
@@ -16,27 +16,27 @@
         <li>Em <strong>Configurações</strong>, cadastre a sua chave Pix, para ela ir junto na cobrança.</li>
       </ol>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Matriculei o aluno e a cobrança não apareceu. Por quê?</summary>
       <p class="text-gray-600 px-4 pb-4">Cada cobrança é criada sozinha {{ antecedencia }} dia{{ antecedencia|pluralize }} antes do vencimento. A tela <strong>Cobranças</strong>, quando está vazia, diz o dia em que a próxima sai.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Como eu cobro o aluno?</summary>
       <p class="text-gray-600 px-4 pb-4">Em <strong>Cobranças</strong>, toque em <strong>WhatsApp</strong>: a mensagem já vem escrita, e você só envia. Para o sistema lembrar por e-mail, ligue os lembretes em <strong>Configurações</strong>.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">O aluno pagou. E agora?</summary>
       <p class="text-gray-600 px-4 pb-4">{% if pix_automatico %}Com o Mercado Pago conectado, o Pix da cobrança dá baixa sozinho. Se pagou de outro jeito{% else %}Confira se o dinheiro caiu na sua conta{% endif %}, toque em <strong>Dar baixa</strong> na cobrança e escolha como recebeu. Errou? Toque em <strong>Desfazer baixa</strong>.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">O valor ou o vencimento saiu errado. Dá para mudar?</summary>
       <p class="text-gray-600 px-4 pb-4">Sim. Na cobrança, toque em <strong>Editar</strong>. Para mudar as próximas também, edite a matrícula, na ficha do aluno, ou o plano.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">O aluno vai parar por um tempo, ou saiu. O que faço?</summary>
       <p class="text-gray-600 px-4 pb-4">Na ficha do aluno, use <strong>Pausar</strong> se ele vai voltar, ou <strong>Encerrar</strong> se saiu. As próximas cobranças deixam de sair; as que já existem continuam, e você pode cancelar em <strong>Editar</strong>.</p>
     </details>
-    <details class="bg-white rounded-xl shadow-sm">
+    <details class="bg-superficie rounded-xl shadow-cartao">
       <summary class="font-medium cursor-pointer p-4">Esqueci a minha senha.</summary>
       <p class="text-gray-600 px-4 pb-4">Na tela de entrar, toque em <a href="{% url 'password_reset' %}" class="underline">Esqueci minha senha</a>. Chega um link no seu e-mail para criar outra.</p>
     </details>

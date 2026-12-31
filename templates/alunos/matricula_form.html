@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Editar matrícula de {{ matricula.aluno }} · Mensalize{% endblock %}
 {% block content %}
-<div class="max-w-lg bg-white p-6 rounded-xl shadow-sm">
+<div class="max-w-lg bg-superficie p-6 rounded-xl shadow-cartao">
   <h1 class="text-xl font-semibold mb-1">Editar matrícula</h1>
   <p class="text-sm text-gray-600 mb-4">{{ matricula.aluno }} · desde {{ matricula.inicio|date:"d/m/Y" }}</p>
   <p class="text-sm bg-amber-50 text-amber-900 rounded-lg px-3 py-2 mb-4">As mudanças valem para as próximas cobranças. As já geradas continuam com o valor e o vencimento de antes.</p>

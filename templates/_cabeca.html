@@ -1,0 +1,9 @@
+{% load static %}{% comment %}
+Parte do <head> comum a todas as páginas, inclusive as de erro. O tema.js vem sem defer de
+propósito: aplica o modo escolhido antes de a página aparecer, sem piscar em branco.
+CSS gerado por scripts/tailwind.py a partir de assets/tailwind.css.
+{% endcomment %}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#182030" media="(prefers-color-scheme: dark)">
+  <script src="{% static 'js/tema.js' %}"></script>
+  <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">

@@ -1,5 +1,5 @@
 {% load dinheiro %}
-<ul class="bg-white rounded-xl shadow-sm divide-y divide-gray-200">
+<ul class="bg-superficie rounded-xl shadow-cartao divide-y divide-gray-200">
   {% for a in alunos %}
   <li><a href="{% url 'aluno_detalhe' a.pk %}" class="p-3 flex items-center justify-between gap-3 hover:bg-gray-50">
     <span class="min-w-0">
@@ -8,9 +8,9 @@
     </span>
     <span class="text-sm whitespace-nowrap text-right">
       {% if not a.ativo %}<span class="text-gray-500">Inativo</span>
-      {% elif a.atrasado %}<span class="text-red-700"><span class="block sm:inline">Atrasado</span> {{ a.atrasado|reais }}</span>
+      {% elif a.atrasado %}<span class="etiqueta etiqueta-vermelha">Atrasado</span> <span class="block sm:inline font-medium text-red-700">{{ a.atrasado|reais }}</span>
       {% elif a.ativas %}<span class="text-green-700">Em dia</span>
-      {% else %}<span class="text-amber-700">Matricular</span>{% endif %}
+      {% else %}<span class="etiqueta etiqueta-ambar">Matricular</span>{% endif %}
     </span>
   </a></li>
   {% empty %}

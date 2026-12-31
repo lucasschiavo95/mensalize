@@ -49,7 +49,13 @@ def alunos_lista(request):
     if busca:
         alunos = alunos.filter(nome_busca__contains=normalizar(busca))
     template = "alunos/_tabela.html" if request.htmx else "alunos/lista.html"
-    contexto = {"alunos": paginar(request, alunos), "busca": busca, "importacao_recente": importacao_recente(request)}
+    alunos = paginar(request, alunos)
+    contexto = {
+        "alunos": alunos,
+        "busca": busca,
+        "comecando": not (alunos or busca),  # nenhum aluno ainda: a busca só atrapalha
+        "importacao_recente": importacao_recente(request),
+    }
     return render(request, template, contexto)
 
 

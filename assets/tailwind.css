@@ -6,14 +6,89 @@
 @source "../templates";
 @source "../apps";
 
-/* Cor da marca: azul (confiança, dinheiro) que não se confunde com as cores de
-   situação (vermelho vencida, âmbar pendente, verde paga). Trocar aqui troca em tudo.
-   Branco sobre "marca" tem contraste de 6,7:1. */
+/* Paleta. Cada cor tem o valor do modo claro e o do escuro: trocar aqui troca em tudo.
+   - Neutros com um toque de azul, para combinar com a marca.
+   - Marca: azul (confiança, dinheiro), que não se confunde com as cores de situação
+     (vermelho vencida, âmbar pendente, verde paga).
+   - Escuro: sem preto puro; o que está "por cima" é mais claro que o fundo; as cores de
+     texto são mais claras e menos vivas. "marca" é fundo de botão (letra branca) e
+     "destaque" é a marca como texto.
+   Contraste conferido em apps/organizacoes/tests_paleta.py: texto 4,5:1, borda de campo 3:1. */
 @theme {
-  --color-marca: #1d4ed8;
-  --color-marca-escuro: #1e40af;
-  --color-marca-claro: #eff6ff;
-  --color-marca-texto: #1e3a8a;
+  --color-fundo: var(--claro, #f3f5f9) var(--escuro, #0f1522);
+  --color-superficie: var(--claro, #ffffff) var(--escuro, #182030);
+  --color-campo: var(--claro, #858d9d) var(--escuro, #6d788e);
+
+  --color-gray-50: var(--claro, #f6f8fb) var(--escuro, #202a3d);
+  --color-gray-100: var(--claro, #edf0f5) var(--escuro, #263147);
+  --color-gray-200: var(--claro, #e1e5ec) var(--escuro, #2c374d);
+  --color-gray-300: var(--claro, #cbd1dc) var(--escuro, #435069);
+  --color-gray-500: var(--claro, #5c6577) var(--escuro, #9aa5b8);
+  --color-gray-600: var(--claro, #475064) var(--escuro, #b0b9c9);
+  --color-gray-700: var(--claro, #343d50) var(--escuro, #cbd2de);
+  --color-gray-900: var(--claro, #111827) var(--escuro, #eaedf3);
+
+  --color-marca: var(--claro, #1d4ed8) var(--escuro, #2f66e6);
+  --color-marca-escuro: var(--claro, #1e40af) var(--escuro, #2457cf);
+  --color-destaque: var(--claro, #1d4ed8) var(--escuro, #8fb4ff);
+  --color-marca-claro: var(--claro, #e8effe) var(--escuro, #1b2d54);
+  --color-marca-texto: var(--claro, #1e3a8a) var(--escuro, #c5d7ff);
+
+  --color-perigo: var(--claro, #b91c1c) var(--escuro, #c93434);
+  --color-perigo-escuro: var(--claro, #991b1b) var(--escuro, #b32a2a);
+  --color-sucesso: var(--claro, #15803d) var(--escuro, #1f8047);
+
+  --color-red-50: var(--claro, #fdecec) var(--escuro, #45202a);
+  --color-red-700: var(--claro, #b91c1c) var(--escuro, #ff9292);
+  --color-red-800: var(--claro, #991b1b) var(--escuro, #ffc4c4);
+  --color-green-50: var(--claro, #e3f6ea) var(--escuro, #153827);
+  --color-green-700: var(--claro, #157038) var(--escuro, #79d99b);
+  --color-green-800: var(--claro, #14532d) var(--escuro, #aeeec4);
+  --color-amber-50: var(--claro, #fdf2d8) var(--escuro, #3d2f12);
+  --color-amber-700: var(--claro, #9a4b06) var(--escuro, #f3bf5c);
+  --color-amber-900: var(--claro, #713708) var(--escuro, #fbdc9b);
+
+  /* Contorno fino: separa o cartão do fundo nos dois modos (no escuro a sombra some) */
+  --shadow-cartao: 0 0 0 1px var(--color-gray-200), 0 1px 2px rgb(15 21 34 / 0.05);
+}
+
+/* Automático segue o aparelho; data-tema vem do botão (static/js/tema.js).
+   Como funciona o "var(--claro, A) var(--escuro, B)": a variável "initial" usa o valor ao
+   lado dela, e a vazia some. É o light-dark() do CSS, que só existe em navegador de 2024
+   em diante; assim, celular antigo de quem paga também mostra as cores certas. */
+:root,
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --claro: initial;
+  --escuro: ;
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --claro: ;
+  --escuro: initial;
+}
+/* Imagem ou ícone que só existe num dos modos */
+.so-escuro {
+  display: none;
+}
+:root[data-tema="escuro"] .so-claro {
+  display: none;
+}
+:root[data-tema="escuro"] .so-escuro {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema]) {
+    color-scheme: dark;
+    --claro: ;
+    --escuro: initial;
+  }
+  :root:not([data-tema]) .so-claro {
+    display: none;
+  }
+  :root:not([data-tema]) .so-escuro {
+    display: block;
+  }
 }
 
 @layer base {
@@ -21,6 +96,14 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+  /* O [hidden] vale mesmo com classe de display (ex.: inline-flex) */
+  [hidden] {
+    display: none !important;
+  }
+  ::placeholder {
+    color: var(--color-gray-500);
+    opacity: 1;
   }
 }
 
@@ -30,7 +113,8 @@ form input:not([type=checkbox]),
 form select,
 form textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-campo);
+  background-color: var(--color-superficie);
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   margin-top: 0.25rem;
@@ -50,7 +134,7 @@ form input:focus,
 form input:focus-within,
 form select:focus,
 form textarea:focus {
-  outline: 2px solid #111827;
+  outline: 2px solid var(--color-gray-900);
   outline-offset: 1px;
 }
 form div {
@@ -71,14 +155,14 @@ form .campo-senha input:not([type=checkbox]) {
   height: calc(100% - 0.25rem);
   padding: 0 0.75rem;
   font-size: 0.875rem;
-  color: #4b5563;
+  color: var(--color-gray-600);
 }
 form label {
   font-size: 0.875rem;
-  color: #374151;
+  color: var(--color-gray-700);
 }
 .errorlist {
-  color: #b91c1c;
+  color: var(--color-red-700);
   font-size: 0.8rem;
 }
 /* Formulário a caminho do servidor (static/js/app.js): mostra que o clique valeu */
@@ -90,7 +174,7 @@ form[data-enviando] button {
 form .helptext {
   font-size: 0.75rem;
   line-height: 1.1rem;
-  color: #6b7280;
+  color: var(--color-gray-500);
   margin: 0.25rem 0 0;
 }
 form .helptext ul {
@@ -131,14 +215,36 @@ form label > input[type=checkbox] {
   }
   /* Filtros em pílula; o atual é marcado pelo aria-current */
   .filtro {
-    @apply inline-flex min-h-8 items-center rounded-full bg-white px-3 aria-[current]:bg-marca aria-[current]:text-white pointer-coarse:min-h-11 pointer-coarse:px-4;
+    @apply inline-flex min-h-8 items-center rounded-full bg-superficie px-3 shadow-cartao aria-[current]:bg-marca aria-[current]:text-white pointer-coarse:min-h-11 pointer-coarse:px-4;
+  }
+  /* Situação: a palavra diz qual é, a cor ajuda a achar */
+  .etiqueta {
+    @apply inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+  .etiqueta-verde {
+    @apply bg-green-50 text-green-800;
+  }
+  .etiqueta-vermelha {
+    @apply bg-red-50 text-red-800;
+  }
+  .etiqueta-ambar {
+    @apply bg-amber-50 text-amber-900;
+  }
+  .etiqueta-cinza {
+    @apply bg-gray-100 text-gray-600;
+  }
+  .busca {
+    @apply mb-4 w-full rounded-lg border border-campo bg-superficie px-3 py-2 pointer-coarse:min-h-11;
+  }
+  .opcao-tema {
+    @apply inline-flex min-h-9 cursor-pointer items-center rounded-md px-3 has-checked:bg-superficie has-checked:font-medium has-checked:text-gray-900 has-checked:shadow-cartao has-focus-visible:outline-2 has-focus-visible:outline-gray-900 pointer-coarse:min-h-11;
   }
   /* Link solto (rodapé, "Ver todas"): área de toque maior sem mudar o texto */
   .link-solto {
     @apply inline-flex items-center py-2 pointer-coarse:min-h-11;
   }
   .acao {
-    @apply inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 pointer-coarse:min-h-11;
+    @apply inline-flex min-h-9 items-center justify-center rounded-lg border border-gray-300 bg-superficie px-3 text-sm text-gray-700 hover:bg-gray-50 pointer-coarse:min-h-11;
   }
   .acao-perigo {
     @apply inline-flex min-h-9 items-center justify-center rounded-lg px-3 text-sm text-red-700 hover:bg-red-50 pointer-coarse:min-h-11;

@@ -19,7 +19,7 @@ from apps.financeiro.services import proxima_a_sair
 from apps.financeiro.whatsapp import por_link_whatsapp, tem_pix
 
 from .decorators import requer_organizacao
-from .forms import CadastroForm, EntrarForm, NovaSenhaForm, OnboardingForm
+from .forms import CadastroForm, EntrarForm, EsqueciSenhaForm, NovaSenhaForm, OnboardingForm
 from .models import TERMOS_VERSAO, Organizacao
 from .seguranca import limpar_falhas, login_bloqueado, nome_de_login, pode_pedir_nova_senha
 
@@ -51,6 +51,7 @@ class EsqueciSenhaView(PasswordResetView):
     a tela não serve para descobrir quem é cliente.
     """
 
+    form_class = EsqueciSenhaForm
     email_template_name = "registration/email_nova_senha.txt"
     subject_template_name = "registration/email_nova_senha_assunto.txt"
 

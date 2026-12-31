@@ -2,7 +2,7 @@ import uuid
 
 from django import forms
 from django.contrib.auth import password_validation
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from django.contrib.auth.models import User
 from django.db import IntegrityError
 from django.urls import reverse
@@ -109,6 +109,12 @@ class CadastroForm(forms.ModelForm):
         if commit:
             AceiteTermos.objects.create(usuario=usuario, versao=TERMOS_VERSAO)
         return usuario
+
+
+class EsqueciSenhaForm(PasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].label = "E-mail"  # como no resto do sistema (o Django traz "Email")
 
 
 class NovaSenhaForm(SetPasswordForm):

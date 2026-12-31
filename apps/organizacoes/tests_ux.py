@@ -76,10 +76,9 @@ class MatricularTest(Base):
         dados = {"plano": plano.pk, "dia_vencimento": dia, "desconto": "0", "inicio": self.hoje.isoformat()}
         return self.client.post(url, dados, follow=True)
 
-    @override_settings(DIAS_ANTECEDENCIA_COBRANCA=40)
     def test_cobranca_no_prazo_aparece_na_hora(self):
         aluno, plano = self.aluno(), self.plano()
-        resp = self.matricular(aluno, plano, 10)
+        resp = self.matricular(aluno, plano, self.hoje.day if self.hoje.day <= 28 else 1)  # vence já
         self.assertEqual(Cobranca.objects.filter(matricula__aluno=aluno).count(), 1)
         self.assertContains(resp, "Matrícula criada. A primeira cobrança (R$ 150,00")
         self.assertContains(resp, "já está no histórico abaixo")
@@ -113,7 +112,7 @@ class MatricularTest(Base):
         aluno, plano = self.aluno(), self.plano()
         url = reverse("aluno_detalhe", args=[aluno.pk])
         self.assertContains(
-            self.client.get(url), '<details class="bg-white rounded-xl shadow-sm self-start group" open>'
+            self.client.get(url), '<details class="bg-superficie rounded-xl shadow-cartao self-start group" open>'
         )
         self.matricula(aluno, plano)
         self.assertNotContains(self.client.get(url), 'self-start group" open>')
@@ -160,7 +159,8 @@ class ListaDeAlunosTest(Base):
         self.aluno("Caio")
         self.aluno("Duda", ativo=False)
         resp = self.client.get(reverse("alunos_lista"))
-        self.assertContains(resp, "Atrasado</span> R$ 150,00")
+        self.assertContains(resp, "Atrasado</span>")
+        self.assertContains(resp, "R$ 150,00</span>")
         self.assertContains(resp, "Em dia")
         self.assertContains(resp, "Matricular")  # Caio, sem matrícula
         self.assertContains(resp, "Inativo")
@@ -171,19 +171,19 @@ class ListaDeAlunosTest(Base):
 
 
 class MenuTest(Base):
+    def _marcadas(self, url):
+        """Seções marcadas como atuais: menu do topo (computador) e barra de baixo (celular)."""
+        html = self.client.get(url).content.decode()
+        links = re.findall(r'<a [^>]*aria-current="page"[^>]*>(.*?)</a>', html, re.S)
+        return [re.sub(r"<[^>]+>|\s", "", link) for link in links]
+
     def test_marca_a_secao_atual_nos_dois_menus(self):
-        resp = self.client.get(reverse("alunos_lista"))
-        # menu do topo (computador) e barra de baixo (celular)
-        self.assertContains(resp, 'aria-current="page">Alunos</a>', count=2)
-        self.assertNotContains(resp, 'aria-current="page">Planos</a>')
+        self.assertEqual(self._marcadas(reverse("alunos_lista")), ["Alunos", "Alunos"])
+        self.assertEqual(self._marcadas("/"), ["Painel", "Painel"])
 
     def test_paginas_de_matricula_contam_como_alunos(self):
         m = self.matricula(self.aluno(), self.plano())
-        resp = self.client.get(reverse("matricula_editar", args=[m.pk]))
-        self.assertContains(resp, 'aria-current="page">Alunos</a>', count=2)
-
-    def test_painel_nos_dois_menus(self):
-        self.assertContains(self.client.get("/"), 'aria-current="page">Painel</a>', count=2)
+        self.assertEqual(self._marcadas(reverse("matricula_editar", args=[m.pk])), ["Alunos", "Alunos"])
 
 
 class TituloTest(Base):
@@ -425,3 +425,76 @@ class MarcaTest(Base):
         self.client.logout()
         self.assertContains(self.client.get(reverse("dashboard")), 'rel="icon" href="/static/img/logo.svg"')
         self.assertContains(self.client.get(reverse("login")), "img/logo.svg")
+
+
+class TemaTest(Base):
+    def test_botao_e_script_em_toda_pagina(self):
+        """O script vem antes do CSS e sem defer: a página não pisca na cor errada."""
+        c = self.cobranca(self.matricula(self.aluno(), self.plano()), self.hoje)
+        pagar = reverse("pagar", args=[c.token_publico])
+        for url in ("/", "/ajuda/", pagar):
+            self._conferir(url)
+        self.client.logout()
+        for url in ("/", "/entrar/", "/cadastro/", "/termos/", pagar):
+            self._conferir(url)
+
+    def _conferir(self, url):
+        with self.subTest(url=url):
+            html = self.client.get(url).content.decode()
+            self.assertEqual(html.count("data-tema-alternar"), 1)
+            self.assertRegex(html, r'<script src="[^"]*js/tema[^"]*\.js"></script>')
+            self.assertLess(html.index("js/tema"), html.index("css/app"))
+
+    def test_pagina_de_erro_tambem(self):
+        self.assertContains(self.client.get("/nao-existe/"), "js/tema", status_code=404)
+
+    def test_opcoes_em_configuracoes(self):
+        resp = self.client.get("/configuracoes/")
+        for valor in ("", "claro", "escuro"):
+            self.assertContains(resp, f'name="tema" value="{valor}"')
+
+
+class BuscaCobrancasTest(Base):
+    def setUp(self):
+        super().setUp()
+        plano = self.plano()
+        self.jose = self.cobranca(self.matricula(self.aluno("José Lima"), plano), self.hoje - timedelta(days=40))
+        self.ana = self.cobranca(self.matricula(self.aluno("Ana Reis"), plano), self.hoje + timedelta(days=3))
+
+    def test_por_nome_sem_acento(self):
+        resp = self.client.get("/cobrancas/?q=jose")
+        self.assertContains(resp, "José Lima")
+        self.assertNotContains(resp, "Ana Reis")
+
+    def test_filtro_mantem_a_busca_e_a_busca_mantem_o_filtro(self):
+        resp = self.client.get("/cobrancas/?q=ana&status=pendente&pagina=1")
+        self.assertContains(resp, 'href="?q=ana&amp;status=vencidas"')
+        self.assertContains(resp, 'href="?q=ana"')
+        self.assertContains(resp, 'id="status-atual" value="pendente"')
+        self.assertContains(self.client.get("/cobrancas/?q=ana&status=vencidas"), "Nenhuma cobrança com “ana”")
+
+    def test_vencidas_mostra_quantas(self):
+        self.assertRegex(self.client.get("/cobrancas/").content.decode(), r"Vencidas<span[^>]*>1</span>")
+        self.assertNotRegex(self.client.get("/cobrancas/?q=ana").content.decode(), r"Vencidas<span")
+
+    def test_conta_nova_nao_mostra_busca_nem_filtros(self):
+        type(self.jose).objects.all().delete()
+        self.assertNotContains(self.client.get("/cobrancas/"), 'type="search"')
+        self.assertNotContains(self.client.get("/cobrancas/"), "Filtrar por situação")
+        self.assertContains(self.client.get("/cobrancas/?status=paga"), "Filtrar por situação")
+        self.assertContains(self.client.get("/alunos/"), 'type="search"')
+        Matricula.objects.all().delete()
+        self.org.aluno_set.all().delete()
+        self.assertNotContains(self.client.get("/alunos/"), 'type="search"')
+        self.assertContains(self.client.get("/alunos/?q=x"), 'type="search"')
+
+    def test_htmx_recebe_so_a_lista(self):
+        resp = self.client.get("/cobrancas/?q=ana", headers={"HX-Request": "true"})
+        self.assertNotContains(resp, "<html")
+        self.assertContains(resp, "Ana Reis")
+        self.assertIn("HX-Request", resp["Vary"])
+
+    def test_nao_acha_de_outro_negocio(self):
+        outra = Organizacao.objects.create(nome="Outra", slug="outra")
+        type(self.jose).objects.filter(pk=self.jose.pk).update(organizacao=outra)
+        self.assertNotContains(self.client.get("/cobrancas/?q=jose"), "José Lima")

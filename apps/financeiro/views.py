@@ -3,9 +3,11 @@ import logging
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.alunos.busca import normalizar
 from apps.organizacoes.decorators import requer_organizacao
 from apps.organizacoes.paginacao import paginar
 
@@ -27,6 +29,15 @@ from .whatsapp import por_link_whatsapp
 
 logger = logging.getLogger(__name__)
 
+# ?status= -> rótulo. "vencidas" não é um status: é pendente com a data passada
+FILTROS = (
+    ("", "Todas"),
+    ("pendente", "Pendentes"),
+    ("vencidas", "Vencidas"),
+    ("paga", "Pagas"),
+    ("cancelada", "Canceladas"),
+)
+
 
 @requer_organizacao
 def cobrancas_lista(request):
@@ -36,6 +47,10 @@ def cobrancas_lista(request):
         .prefetch_related("notificacoes")
         .order_by("-vencimento", "matricula__aluno__nome", "pk")
     )
+    busca = request.GET.get("q", "").strip()
+    if busca:
+        cobrancas = cobrancas.filter(matricula__aluno__nome_busca__contains=normalizar(busca))
+    total_vencidas = cobrancas.vencidas().count()
     status = request.GET.get("status", "")
     if status == "vencidas":
         cobrancas = cobrancas.vencidas().order_by("vencimento", "matricula__aluno__nome", "pk")  # a mais antiga antes
@@ -43,10 +58,21 @@ def cobrancas_lista(request):
         cobrancas = cobrancas.filter(status=status)
     cobrancas = paginar(request, cobrancas)
     por_link_whatsapp(request, cobrancas)
-    contexto = {"cobrancas": cobrancas, "status": status}
-    if not cobrancas and status in ("", Cobranca.Status.PENDENTE):
+    contexto = {
+        "cobrancas": cobrancas,
+        "status": status,
+        "busca": busca,
+        "filtros": FILTROS,
+        "total_vencidas": total_vencidas,
+        "comecando": not (cobrancas or busca or status),  # nenhuma cobrança ainda: busca e filtros só atrapalham
+    }
+    if not cobrancas and not busca and status in ("", Cobranca.Status.PENDENTE):
         contexto["proxima"] = proxima_a_sair(request.organizacao)
-    return render(request, "financeiro/cobrancas.html", contexto)
+    template = "financeiro/_lista_cobrancas.html" if request.htmx else "financeiro/cobrancas.html"
+    resposta = render(request, template, contexto)
+    # A busca põe o próprio endereço na barra: ao voltar, o navegador não pode mostrar só o pedaço
+    patch_vary_headers(resposta, ["HX-Request"])
+    return resposta
 
 
 def _linha(request, cobranca, aviso="", passo="", form=None):

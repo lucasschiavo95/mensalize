@@ -88,3 +88,37 @@ document.querySelectorAll("input[type=password]").forEach((campo) => {
   campo.form.addEventListener("submit", () => rotular(false));
   if (comFoco) campo.focus();
 });
+
+// Modo claro/escuro (veja tema.js): o botão do topo e as opções em Configurações.
+function mostrarTema() {
+  const outro = Tema.atual() === "escuro" ? "claro" : "escuro";
+  document.querySelectorAll("[data-tema-alternar]").forEach((botao) => {
+    botao.hidden = false;
+    botao.title = `Mudar para o modo ${outro}`;
+    botao.setAttribute("aria-label", botao.title);
+  });
+  document.querySelectorAll("[data-tema-opcoes]").forEach((opcoes) => {
+    opcoes.hidden = false;
+    const escolhido = document.documentElement.dataset.tema || "";
+    opcoes.querySelectorAll("input").forEach((opcao) => (opcao.checked = opcao.value === escolhido));
+  });
+}
+document.addEventListener("click", (evento) => {
+  if (!evento.target.closest("[data-tema-alternar]")) return;
+  Tema.escolher(Tema.atual() === "escuro" ? "claro" : "escuro");
+  mostrarTema();
+});
+document.addEventListener("change", (evento) => {
+  if (!evento.target.closest("[data-tema-opcoes]")) return;
+  Tema.escolher(evento.target.value);
+  mostrarTema();
+});
+// Mudou em outra aba, no aparelho, ou a página voltou da memória do navegador
+const reaplicarTema = () => {
+  Tema.aplicar(Tema.escolhido());
+  mostrarTema();
+};
+window.addEventListener("storage", reaplicarTema);
+window.addEventListener("pageshow", reaplicarTema);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", mostrarTema);
+mostrarTema();
