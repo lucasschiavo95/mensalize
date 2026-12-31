@@ -70,7 +70,7 @@ class DaOrganizacao(models.Model):
 
 # Data da versão atual dos termos de uso e da política de privacidade. Ao mudar
 # o texto de templates/legal/, atualize esta data: o aceite guarda a versão.
-TERMOS_VERSAO = "2026-12-30"
+TERMOS_VERSAO = "2026-12-23"
 
 
 class AceiteTermos(models.Model):
@@ -86,14 +86,3 @@ class AceiteTermos(models.Model):
 
     def __str__(self):
         return f"{self.usuario}, versão {self.versao}"
-
-
-class Backup(models.Model):
-    """Um backup enviado por e-mail (backup.py). O dia único evita mandar dois."""
-
-    dia = models.DateField(unique=True)
-    tamanho = models.PositiveIntegerField(help_text="Em bytes")
-    enviado_em = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.dia:%d/%m/%Y}"

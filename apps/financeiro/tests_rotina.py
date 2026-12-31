@@ -14,7 +14,6 @@ ETAPAS = [
     "apps.financeiro.services.gerar_pix_pendentes",
     "apps.financeiro.lembretes.enviar_lembretes",
     "apps.financeiro.services.reprocessar_webhooks_pendentes",
-    "apps.organizacoes.backup.enviar_backup_do_dia",
 ]
 
 
@@ -33,17 +32,15 @@ class RotinaTest(TestCase):
             patch(ETAPAS[4], side_effect=lambda: chamadas.append("lembretes") or 5),
             patch(ETAPAS[5], side_effect=lambda: chamadas.append("webhooks") or 1),
             patch(ETAPAS[0], side_effect=lambda: chamadas.append("tokens") or 0),
-            patch(ETAPAS[6], side_effect=lambda: chamadas.append("backup") or 1),
         ):
             saida = self.rodar()
-        self.assertEqual(chamadas, ["tokens", "cobrancas", "baixas", "pix", "lembretes", "webhooks", "backup"])
+        self.assertEqual(chamadas, ["tokens", "cobrancas", "baixas", "pix", "lembretes", "webhooks"])
         for trecho in (
             "3 cobrança(s) criada(s)",
             "4 Pix cancelado(s) de cobranças já pagas ou canceladas",
             "2 Pix gerado(s)",
             "5 lembrete(s) enviado(s)",
             "1 webhook(s) reprocessado(s)",
-            "1 backup(s) enviado(s)",
             "0 token(s) do Mercado Pago renovado(s)",
             "Rotina concluída.",
         ):

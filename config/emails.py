@@ -5,7 +5,6 @@ e-mail precisa sair por HTTPS. Ligado quando BREVO_API_KEY está definida; sem e
 vale o EMAIL_URL (SMTP).
 """
 
-import base64
 from email.header import Header, decode_header, make_header
 from email.utils import parseaddr
 
@@ -30,13 +29,6 @@ def _endereco(texto: str) -> dict:
         # codificado, passa
         nome = Header(nome, "utf-8", maxlinelen=10_000).encode()
     return {"name": nome, "email": email}
-
-
-def _anexo(anexo) -> dict:
-    nome, conteudo, _ = anexo  # (nome, conteúdo, tipo); o Brevo deduz o tipo pela extensão
-    if isinstance(conteudo, str):
-        conteudo = conteudo.encode()
-    return {"name": nome, "content": base64.b64encode(conteudo).decode()}
 
 
 class BrevoBackend(BaseEmailBackend):
@@ -64,6 +56,8 @@ class BrevoBackend(BaseEmailBackend):
             raise BrevoErro(f"O Brevo recusou o e-mail ({resp.status_code}): {resp.text[:300]}")
 
     def _dados(self, mensagem) -> dict:
+        if mensagem.attachments:
+            raise NotImplementedError("O envio pelo Brevo ainda não aceita anexos.")
         dados = {"sender": _endereco(mensagem.from_email), "subject": mensagem.subject}
         for campo in ("to", "cc", "bcc"):
             if enderecos := getattr(mensagem, campo):
@@ -75,6 +69,4 @@ class BrevoBackend(BaseEmailBackend):
         for alternativa in getattr(mensagem, "alternatives", []):
             if alternativa.mimetype == "text/html":
                 dados["htmlContent"] = alternativa.content
-        if mensagem.attachments:
-            dados["attachment"] = [_anexo(a) for a in mensagem.attachments]
         return dados

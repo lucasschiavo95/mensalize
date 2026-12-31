@@ -113,9 +113,9 @@ página de pagamento dele.
   e DKIM desse domínio no serviço de e-mail.
 - **HSTS:** com tudo funcionando em HTTPS por alguns dias, suba `HSTS_SEGUNDOS`
   para `31536000`.
-- **Backup:** no serviço da rotina, acrescente a variável `BACKUP_EMAIL` com o seu
-  e-mail. Em até uma hora chega a primeira cópia do banco, criptografada, e depois
-  uma por dia. Confira se ela abre (veja [producao.md](producao.md#backup)).
+- **Backup:** veja se o PostgreSQL do seu plano tem backup automático (aba
+  *Backups* do banco). Se não tiver, faça cópias com `pg_dump` (veja
+  [producao.md](producao.md#backup)).
 
 ## No Render
 

@@ -5,7 +5,6 @@
 __pycache__/
 db.sqlite3
 staticfiles/
-mensalize-backup-*
 .venv/
 
 # Executável do Tailwind baixado por scripts/tailwind.py

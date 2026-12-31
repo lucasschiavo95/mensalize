@@ -219,9 +219,6 @@ MERCADOPAGO_WEBHOOK_SECRET = env("MERCADOPAGO_WEBHOOK_SECRET", default="")
 CONTROLADOR = env("CONTROLADOR", default="")
 CONTATO_EMAIL = env("CONTATO_EMAIL", default="")
 
-# Backup diário, criptografado, por e-mail (apps/organizacoes/backup.py). Vazio = desligado
-BACKUP_EMAIL = env("BACKUP_EMAIL", default="").strip()
-
 # Listas (alunos, cobranças, histórico do aluno): itens por página
 ITENS_POR_PAGINA = env.int("ITENS_POR_PAGINA", default=30)
 
