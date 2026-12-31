@@ -57,15 +57,21 @@ class BrevoTest(TestCase):
         self.assertTrue(nome.isascii())
         self.assertEqual(str(make_header(decode_header(nome))), "Dança, Cia & Ação")
 
-    def test_html_copia_e_anexo(self):
+    def test_html_e_copia(self):
         send_mail("A", "texto", None, ["x@x.com"], html_message="<p>oi</p>")
         self.assertEqual(self.post.call_args.kwargs["json"]["htmlContent"], "<p>oi</p>")
         EmailMessage("A", "b", None, ["x@x.com"], bcc=["y@x.com"], cc=["z@x.com"]).send()
         dados = self.post.call_args.kwargs["json"]
         self.assertEqual((dados["cc"], dados["bcc"]), ([{"email": "z@x.com"}], [{"email": "y@x.com"}]))
-        com_anexo = EmailMessage("A", "b", None, ["x@x.com"], attachments=[("a.txt", "x", "text/plain")])
-        with self.assertRaises(NotImplementedError):  # melhor falhar do que mandar sem o anexo
-            com_anexo.send()
+        self.assertNotIn("attachment", dados)
+
+    def test_anexo_vai_em_base64(self):
+        anexos = [("a.txt", "olá", "text/plain"), ("b.pdf", b"\xff\x00", "application/pdf")]
+        EmailMessage("A", "b", None, ["x@x.com"], attachments=anexos).send()
+        self.assertEqual(
+            self.post.call_args.kwargs["json"]["attachment"],
+            [{"name": "a.txt", "content": "b2zDoQ=="}, {"name": "b.pdf", "content": "/wA="}],
+        )
 
     def test_recusa_e_queda_viram_erro_sem_a_chave(self):
         self.post.return_value = resposta(401, '{"code": "unauthorized", "message": "Key not found"}')

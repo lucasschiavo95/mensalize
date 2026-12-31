@@ -12,6 +12,7 @@ import logging
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.financeiro import lembretes, services
+from apps.organizacoes import backup
 
 logger = logging.getLogger(__name__)
 
@@ -25,11 +26,12 @@ ETAPAS = [
     (services, "gerar_pix_pendentes", "Pix gerado(s)"),
     (lembretes, "enviar_lembretes", "lembrete(s) enviado(s)"),
     (services, "reprocessar_webhooks_pendentes", "webhook(s) reprocessado(s)"),
+    (backup, "enviar_backup_do_dia", "backup(s) enviado(s)"),
 ]
 
 
 class Command(BaseCommand):
-    help = "Renova tokens, gera cobranças e Pix, envia lembretes e reprocessa webhooks. Rode de hora em hora."
+    help = "Renova tokens, gera cobranças e Pix, envia lembretes, reprocessa webhooks e manda o backup do dia. Rode de hora em hora."
 
     def handle(self, *args, **options):
         falhas = []

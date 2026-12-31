@@ -31,6 +31,7 @@ Pix (WhatsApp ou e-mail) e dá baixa sozinho quando o Mercado Pago confirma.
 - Baixa manual (dinheiro, transferência), com a data do pagamento, e que pode ser desfeita
 - Correção de valor e vencimento de uma cobrança; a cancelada pode ser reaberta
 - Cópia dos dados em planilhas, exclusão de aluno e encerramento da conta (LGPD)
+- Backup diário do banco, criptografado, por e-mail
 - Vários negócios no mesmo sistema, cada um vendo só os próprios dados
 
 Feito com Django 6, HTMX e Tailwind. Roda com SQLite no seu computador e

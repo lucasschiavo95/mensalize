@@ -104,8 +104,29 @@ Configure SPF e DKIM do seu domínio no serviço, senão os e-mails tendem a cai
 
 ## Backup
 
-Prefira um PostgreSQL gerenciado com backup automático (quase todas as
-plataformas oferecem). Para uma cópia à mão:
+Com `BACKUP_EMAIL` definido no serviço da rotina, ela manda para esse endereço
+uma cópia do banco por dia, criptografada com a `CHAVE_CRIPTOGRAFIA`. Apague as
+que tiverem mais de 30 dias (a política de privacidade promete isso) e guarde a
+chave num segundo lugar seguro: sem ela, nenhuma cópia abre.
+
+**Conferir se abre** (faça de vez em quando). Salve o anexo na pasta do projeto,
+no computador que tem o `.env.producao`:
+
+    python manage.py restaurar_backup mensalize-backup-AAAA-MM-DD.txt --conferir
+
+**Restaurar.** Só funciona num banco vazio, para nunca misturar nem apagar dados:
+
+1. Crie um PostgreSQL novo e ponha o endereço dele no `DATABASE_URL`. Use a
+   mesma `CHAVE_CRIPTOGRAFIA` de antes.
+2. `python manage.py migrate`
+3. `python manage.py restaurar_backup mensalize-backup-AAAA-MM-DD.txt`
+
+Volta tudo daquele dia: contas (com a mesma senha), alunos, cobranças e conexões
+com o Mercado Pago. O que foi feito depois da cópia se perde, e um aluno excluído
+depois dela reaparece: exclua de novo.
+
+O anexo vai até 4 MB, o que dá para milhares de cobranças. Se passar disso, a
+rotina avisa por e-mail: aí use o backup da hospedagem (no Railway, plano Pro) ou:
 
     pg_dump "$DATABASE_URL" | gzip > mensalize-$(date +%F).sql.gz
     # restaurar: gunzip -c ARQUIVO.sql.gz | psql "$DATABASE_URL"
