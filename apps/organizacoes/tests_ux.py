@@ -105,6 +105,7 @@ class MatricularTest(Base):
         self.assertFalse(Cobranca.objects.exists())
 
     def test_cadastrar_aluno_diz_o_proximo_passo(self):
+        self.plano()
         resp = self.client.post(reverse("aluno_novo"), {"nome": "Bia", "telefone": "", "ativo": "on"}, follow=True)
         self.assertContains(resp, "Cadastro de Bia feito. Agora escolha o plano em Nova matrícula.")
 

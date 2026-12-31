@@ -6,7 +6,13 @@
   <h1 class="min-w-0 break-words text-2xl font-semibold">{{ aluno.nome }}{% if not aluno.ativo %} <span class="align-middle text-xs font-normal bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inativo</span>{% endif %}</h1>
   <a href="{% url 'aluno_editar' aluno.pk %}" class="acao shrink-0">Editar</a>
 </div>
-<p class="break-words text-sm text-gray-600 mb-6">{{ aluno.telefone_cobranca|telefone|default:"Sem telefone" }} · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
+<div class="mb-6 space-y-1 break-words text-sm text-gray-600">
+  {# Com responsável, a cobrança vai para ele: diz de quem é o telefone #}
+  <p>{% if aluno.tem_responsavel %}Quem paga: {% if aluno.responsavel_nome %}<strong class="font-medium text-gray-900">{{ aluno.responsavel_nome }}</strong> · {% endif %}{% endif %}<span class="whitespace-nowrap">{{ aluno.telefone_cobranca|telefone|default:"Sem telefone" }}</span> · {{ aluno.email_cobranca|default:"Sem e-mail" }}</p>
+  {% if aluno.responsavel_telefone and aluno.telefone or aluno.responsavel_email and aluno.email %}
+  <p>Contato do aluno: {% if aluno.telefone %}<span class="whitespace-nowrap">{{ aluno.telefone|telefone }}</span>{% if aluno.email %} · {% endif %}{% endif %}{{ aluno.email }}</p>
+  {% endif %}
+</div>
 
 {# No celular, em linhas como no painel: lado a lado, valores acima de mil não cabem #}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 mb-6">
@@ -43,7 +49,7 @@
           {% endif %}
         </div>
       </li>
-      {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas. Escolha o plano em Nova matrícula para começar a cobrar.</li>{% endfor %}
+      {% empty %}<li class="p-3 text-sm text-gray-500">Sem matrículas. {% if tem_plano %}Escolha o plano em Nova matrícula para começar a cobrar.{% else %}Para cobrar, falta criar um plano.{% endif %}</li>{% endfor %}
     </ul>
   </section>
   {# Recolhida quando o aluno já tem matrícula: no celular, o histórico (com "Dar baixa") fica à vista #}
@@ -51,10 +57,18 @@
     <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold">
       Nova matrícula <span class="text-sm font-normal text-gray-500 group-open:hidden" aria-hidden="true">Abrir +</span>
     </summary>
+    {% if tem_plano %}
     <form method="post" class="px-4 pb-4">{% csrf_token %}
       {{ form.as_div }}
       <button class="principal px-4 py-2 text-sm">Matricular</button>
     </form>
+    {% else %}
+    {# Uma lista de planos vazia deixaria a pessoa parada aqui #}
+    <div class="px-4 pb-4">
+      <p class="mb-3 text-sm text-gray-600">Antes de matricular, crie um plano: é o nome e o valor da mensalidade. Depois você volta para cá.</p>
+      <a href="{% url 'planos_lista' %}?aluno={{ aluno.pk }}" class="principal px-4 py-2 text-sm">Criar plano</a>
+    </div>
+    {% endif %}
   </details>
 </div>
 

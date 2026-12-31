@@ -106,7 +106,7 @@ class ExcluirAlunoTest(DoisNegocios):
     def test_apaga_tudo_do_aluno_e_so_dele(self):
         outro = Aluno.objects.create(organizacao=self.org, nome="Outro")
         resp = self.client.post(self.url(), follow=True)
-        self.assertContains(resp, "Aluno A foi excluído")
+        self.assertContains(resp, "O cadastro de Aluno A foi excluído")
         self.assertEqual(list(Aluno.objects.filter(organizacao=self.org)), [outro])
         for modelo in (Matricula, Cobranca, Notificacao):
             self.assertFalse(modelo.objects.filter(organizacao=self.org).exists())

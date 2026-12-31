@@ -23,6 +23,7 @@ from django.core.validators import validate_email
 from apps.organizacoes.chave_pix import cpf_valido
 
 from . import telefone as fone
+from .nomes import arrumar_nome
 
 MAX_LINHAS = 500
 MAX_LINHA = 2000  # caracteres; o resto da linha é ignorado
@@ -200,7 +201,7 @@ def ler_lista(texto, nomes_cadastrados=()):
             continue  # linha de títulos da planilha
         emails = [email for i, coluna in enumerate(colunas) for email in _emails(coluna, primeira=i == 0)]
         telefones = [telefone for i, coluna in enumerate(colunas) for telefone in _telefones(coluna, primeira=i == 0)]
-        linha = Linha(numero, nome, _escolher_telefone(telefones), emails[0] if emails else "")
+        linha = Linha(numero, arrumar_nome(nome), _escolher_telefone(telefones), emails[0] if emails else "")
         linha.so_contato = not nome and bool(colunas and colunas[0]) and bool(telefones or emails)
         linhas.append(linha)
 

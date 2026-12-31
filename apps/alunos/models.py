@@ -55,6 +55,10 @@ class Aluno(DaOrganizacao):
         return self.responsavel_email or self.email
 
     @property
+    def tem_responsavel(self):
+        return bool(self.responsavel_nome or self.responsavel_telefone or self.responsavel_email)
+
+    @property
     def nome_pagador(self):
         return self.responsavel_nome or self.nome
 

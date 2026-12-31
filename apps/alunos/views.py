@@ -3,7 +3,9 @@ from django.contrib import messages
 from django.db.models import Case, Count, IntegerField, Prefetch, Q, Sum, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from apps.financeiro.dados import PixPagoAgora, excluir_aluno
@@ -68,7 +70,8 @@ def aluno_form(request, pk=None):
     matricula_form = None if aluno else primeira_matricula_form(request.POST or None, request.organizacao)
     aluno_ok = form.is_valid()
     matricula_ok = matricula_form is None or matricula_form.is_valid()
-    if aluno_ok and matricula_ok:
+    repetido = _aluno_repetido(request, form) if aluno_ok and matricula_ok else None
+    if aluno_ok and matricula_ok and not repetido:
         form.instance.organizacao = request.organizacao
         novo = form.instance.pk is None
         plano = matricula_form.cleaned_data["plano"] if matricula_form else None
@@ -87,14 +90,33 @@ def aluno_form(request, pk=None):
         if matricula:
             _avisar_primeira_cobranca(request, matricula, abertura=f"Cadastro e matrícula de {aluno.nome} feitos.")
         elif novo:
-            messages.success(request, f"Cadastro de {aluno.nome} feito. Agora escolha o plano em Nova matrícula.")
+            falta = "escolha o plano em Nova matrícula" if _tem_plano(request) else "crie um plano para matricular"
+            messages.success(request, f"Cadastro de {aluno.nome} feito. Agora {falta}.")
         elif estava_inativo and aluno.ativo:
             gerar_cobrancas(matriculas=aluno.matriculas.all())
             messages.success(request, "Aluno reativado: volta a cobrar a partir de hoje.")
         else:
             messages.success(request, "Dados do aluno atualizados.")
         return redirect("aluno_detalhe", pk=aluno.pk)
-    return render(request, "alunos/form.html", {"form": form, "aluno": aluno, "matricula_form": matricula_form})
+    contexto = {"form": form, "aluno": aluno, "matricula_form": matricula_form, "repetido": repetido}
+    return render(request, "alunos/form.html", contexto)
+
+
+def _tem_plano(request):
+    return Plano.objects.da(request.organizacao).filter(ativo=True).exists()
+
+
+def _aluno_repetido(request, form):
+    """Quem já está cadastrado com o nome que a pessoa está cadastrando agora, ou None.
+
+    Só avisa: há quem tenha o mesmo nome. O botão "Cadastrar mesmo assim" manda o nome
+    avisado; se o nome mudou depois do aviso, confere de novo."""
+    if form.instance.pk:
+        return None
+    nome = normalizar(form.cleaned_data["nome"])
+    if request.POST.get("mesmo_nome") == nome:
+        return None
+    return Aluno.objects.da(request.organizacao).filter(nome_busca=nome).order_by("-ativo", "pk").first()
 
 
 @requer_organizacao
@@ -136,6 +158,7 @@ def aluno_detalhe(request, pk):
             "aluno": aluno,
             "matriculas": matriculas,
             "form": form,
+            "tem_plano": _tem_plano(request),
             "cobrancas": cobrancas,
             "resumo": resumo,
         },
@@ -152,7 +175,7 @@ def aluno_excluir(request, pk):
         except (GatewayErro, BaixaInvalida, PixPagoAgora) as e:
             messages.error(request, str(e))
             return redirect("aluno_detalhe", pk=pk)
-        messages.success(request, f"{aluno.nome} foi excluído do sistema, com o histórico de cobranças.")
+        messages.success(request, f"O cadastro de {aluno.nome} foi excluído, com o histórico de cobranças.")
         return redirect("alunos_lista")
     resumo = Cobranca.objects.filter(matricula__aluno=aluno).aggregate(
         cobrancas=Count("pk"),
@@ -262,9 +285,17 @@ def matricula_acao(request, pk, acao):
 @requer_organizacao
 def planos_lista(request):
     form = PlanoForm(request.POST or None)
+    aluno_pk = request.GET.get("aluno", "")
+    aluno_pk = int(aluno_pk) if aluno_pk.isdecimal() and len(aluno_pk) < 19 else None
     if form.is_valid():
         form.instance.organizacao = request.organizacao
-        form.save()
+        plano = form.save()
+        # Veio da ficha de um aluno, que não tinha plano para escolher: volta para ela
+        aluno = Aluno.objects.da(request.organizacao).filter(pk=aluno_pk).first() if aluno_pk else None
+        if aluno:
+            messages.success(request, f"Plano {plano.nome} criado. Agora escolha o plano em Nova matrícula.")
+            return redirect("aluno_detalhe", pk=aluno.pk)
+        messages.success(request, _plano_criado(request.organizacao, plano))
         return redirect("planos_lista")
     planos = (
         Plano.objects.da(request.organizacao)
@@ -272,6 +303,22 @@ def planos_lista(request):
         .order_by("-ativo", "nome")
     )
     return render(request, "alunos/planos.html", {"planos": planos, "form": form})
+
+
+def _plano_criado(org, plano):
+    """Aviso do plano novo. Para quem está começando, com o próximo passo."""
+    if Matricula.objects.da(org).filter(status=Matricula.Status.ATIVA).exists():
+        return f"Plano {plano.nome} criado."
+    alunos = list(Aluno.objects.da(org).filter(ativo=True)[:2])
+    if not alunos:
+        url, passo = reverse("aluno_novo"), "cadastre um aluno"
+    elif len(alunos) == 1:
+        url, passo = reverse("aluno_detalhe", args=[alunos[0].pk]), f"matricule {alunos[0].nome}"
+    else:
+        url, passo = reverse("alunos_lista"), "matricule os alunos"
+    return format_html(
+        'Plano {} criado. Próximo passo: <a href="{}" class="font-medium underline">{}</a>.', plano.nome, url, passo
+    )
 
 
 @requer_organizacao

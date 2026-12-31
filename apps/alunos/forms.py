@@ -6,6 +6,7 @@ from django.utils import timezone
 from . import importacao, telefone
 from .campos import CampoReais
 from .models import Aluno, Matricula, Plano
+from .nomes import arrumar_nome
 
 
 def em_reais(centavos: int) -> Decimal:
@@ -68,6 +69,12 @@ class AlunoForm(forms.ModelForm):
         if not telefone.digitos(valor):
             raise forms.ValidationError("Digite o telefone com DDD, por exemplo (11) 99999-0000.")
         return telefone.formatar(valor)
+
+    def clean_nome(self):
+        return arrumar_nome(self.cleaned_data["nome"])
+
+    def clean_responsavel_nome(self):
+        return arrumar_nome(self.cleaned_data["responsavel_nome"])
 
     def clean_telefone(self):
         return self._limpar_telefone("telefone")

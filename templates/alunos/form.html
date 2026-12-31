@@ -1,11 +1,18 @@
 {% extends "base.html" %}
 {% block title %}{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %} · Mensalize{% endblock %}
+{% load telefone %}
 {% block content %}
 <div class="max-w-lg bg-superficie p-6 rounded-xl shadow-cartao">
   <h1 class="text-xl font-semibold {% if aluno %}mb-4{% else %}mb-1{% endif %}">{% if aluno %}Editar {{ aluno.nome }}{% else %}Novo aluno{% endif %}</h1>
   {% if not aluno %}<p class="text-sm text-gray-600 mb-4">Tem muitos alunos? <a href="{% url 'alunos_importar' %}" class="underline text-gray-900">Importe uma lista</a>.</p>{% endif %}
   <form method="post">{% csrf_token %}
     {{ form.non_field_errors }}
+    {% if repetido %}
+    <div role="alert" class="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p><strong>{{ repetido.nome }}</strong> já está no seu cadastro{% if repetido.telefone_cobranca %}, com o telefone <span class="whitespace-nowrap">{{ repetido.telefone_cobranca|telefone }}</span>{% endif %}{% if not repetido.ativo %} (inativo){% endif %}. <a href="{% url 'aluno_detalhe' repetido.pk %}" class="underline">Ver a ficha</a></p>
+      <p class="mt-1">Se for outra pessoa com o mesmo nome, toque em Cadastrar mesmo assim.</p>
+    </div>
+    {% endif %}
     {% for campo in form.campos_aluno %}<div>{{ campo.as_field_group }}</div>{% endfor %}
     {# Recolhido: a maioria cadastra só o aluno, e no celular o plano fica mais perto #}
     <details class="group mb-3 rounded-lg border border-gray-200" {% if form.abrir_responsavel %}open{% endif %}>
@@ -26,7 +33,8 @@
     </div>
     {% endif %}
     <div class="flex gap-3 items-center">
-      <button class="principal px-4 py-2">Salvar</button>
+      {% if repetido %}<button name="mesmo_nome" value="{{ repetido.nome_busca }}" class="principal px-4 py-2">Cadastrar mesmo assim</button>
+      {% else %}<button class="principal px-4 py-2">Salvar</button>{% endif %}
       <a href="{% if aluno %}{% url 'aluno_detalhe' aluno.pk %}{% else %}{% url 'alunos_lista' %}{% endif %}" class="acao-discreta">Cancelar</a>
     </div>
   </form>
