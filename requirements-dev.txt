@@ -2,4 +2,4 @@
 -r requirements.txt
 
 # Versão exata: todo mundo (e o CI) formata o código do mesmo jeito
-ruff==0.17.7
+ruff==0.17.8
